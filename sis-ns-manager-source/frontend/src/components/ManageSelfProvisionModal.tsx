@@ -1,9 +1,10 @@
-import type { CourseUnitRealisation, NamespaceInfo, TrackedNamespace } from '@common/types'
+import type { CourseUnitRealisation, NamespaceInfo, Student, TrackedNamespace } from '@common/types'
 import './ManageModal.css'
 import { useState } from 'react'
 import { getActiveUntil } from '../utils'
 import { deleteNamespace, errorMessage } from '../util/okdApi'
 import { Modal } from './Modal'
+import { NamespaceMembers } from './NamespaceMembers'
 import { Fragment } from 'react/jsx-runtime'
 import { formatDate } from '../utils'
 
@@ -19,6 +20,12 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
   const [confirmation, setConfirmation] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  // Per-row deletion of group namespaces: the name of the group namespace whose
+  // inline type-to-confirm is currently open, and the text typed into it.
+  const [rowConfirm, setRowConfirm] = useState<string | null>(null)
+  const [rowInput, setRowInput] = useState('')
+
   const displayName = (course.name.fi ?? course.name.en ?? course.id) as string
   const namespacesCreated = namespaces.length > 0
 
@@ -45,21 +52,44 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     return formatDate(d)
   })()
   
-    async function handleDelete() {
-      setLoading(true)
-      setError(null)
-      try {
-        await Promise.all(pending.map(ns => deleteNamespace(ns.name)))
-        onDeleted()
-        onClose()
-      } catch (err) {
-        setError(errorMessage(err, 'Failed to delete namespaces'))
-        setLoading(false)
-      }
+  async function handleDelete() {
+    setLoading(true)
+    setError(null)
+    try {
+      await Promise.all(pending.map(ns => deleteNamespace(ns.name)))
+      onDeleted()
+      onClose()
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to delete namespaces'))
+      setLoading(false)
     }
+  }
+
+  function startRowConfirm(name: string) {
+    setRowConfirm(name)
+    setRowInput('')
+    setError(null)
+  }
+  function cancelRowConfirm() {
+    setRowConfirm(null)
+    setRowInput('')
+  }
+  async function handleRowDelete(name: string) {
+    setLoading(true)
+    setError(null)
+    try {
+      await deleteNamespace(name)
+      setScheduled(prev => new Set(prev).add(name))
+      cancelRowConfirm()
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to delete namespace'))
+      setLoading(false)
+    }
+  }
 
   const confirmToken = course.id
   const confirmed = confirmation === confirmToken
+  const columnCount = 5
 
 
   return (
@@ -95,18 +125,52 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
                         <td>{trackedNamespaces.find(tns => tns.namespaceName === ns.name)?.databaseRequested ? 'Yes' : 'No'}</td>
                         <td>{formatDate(ns.created)}</td>
                         <td className="ns-table__actions">
-                          <button
-                            className="btn btn--secondary btn--sm"
-                          >
-                            {'View'}
-                          </button>
                               <button
                                 className="btn btn--secondary btn--sm"
+                                onClick={() => startRowConfirm(ns.name)}
+                                disabled={loading || rowConfirm === ns.name}
                               >
                                 Delete
                               </button>
                         </td>
                       </tr>
+                      {rowConfirm === ns.name && (
+                        <tr className="ns-row-confirm-row">
+                          <td colSpan={columnCount}>
+                            <p className="ns-table__hint">
+                              Deleting a namespace schedules it for removal — it stays
+                              available for a 1-day grace period and is permanently
+                              deleted tomorrow ({deletionDate}). Type{' '}
+                              <code>{ns.name}</code> to confirm.
+                            </p>
+                            <div className="ns-row-confirm">
+                              <input
+                                className="ns-row-confirm__input"
+                                type="text"
+                                placeholder={ns.name}
+                                value={rowInput}
+                                onChange={e => setRowInput(e.target.value)}
+                                disabled={loading}
+                                autoFocus
+                              />
+                              <button
+                                className="btn btn--danger btn--sm"
+                                onClick={() => handleRowDelete(ns.name)}
+                                disabled={rowInput !== ns.name || loading}
+                              >
+                                {loading ? 'Deleting…' : 'Delete namespace'}
+                              </button>
+                              <button
+                                className="btn btn--secondary btn--sm"
+                                onClick={cancelRowConfirm}
+                                disabled={loading}
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      )}
                     </Fragment>
                   ))}
                 </tbody>
