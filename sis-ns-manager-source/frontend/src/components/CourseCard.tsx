@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { CourseUnitRealisation, NamespaceInfo, Student } from '@common/types'
+import type { CourseUnitRealisation, NamespaceInfo, Student, TrackedNamespace } from '@common/types'
 import { getActiveUntil, getCourseEndDate, formatDate, courseNsName } from '../utils'
 import { CreateNamespaceModal, type ExistingGroups } from './CreateNamespaceModal'
 import { ManageModal } from './ManageModal'
@@ -35,6 +35,13 @@ export function CourseCard({ course }: Props) {
     'GET'
   )
   const selfProvisionedNamespaces = Array.isArray(selfProvisionedNamespacesData) ? selfProvisionedNamespacesData : []
+
+  const { data: trackedNamespacesData } = useApi<TrackedNamespace[]>(
+    ['trackedNamespaces', course.id],
+    `/api/db/self-service-courses/${course.id}/self-provisioned-namespaces`,
+    'GET'
+  )
+  const trackedNamespaces = Array.isArray(trackedNamespacesData) ? trackedNamespacesData : []
 
   // Creation is binary: more than one namespace means group mode. Namespace
   // names are user-defined, so the "Group N" number is just the creation order.
@@ -156,7 +163,7 @@ export function CourseCard({ course }: Props) {
               <line x1="10" y1="14" x2="21" y2="3"/>
             </svg>
           </a>
-          {isActive && (
+          {(isActive || isSelfServiceEnabled) && (
             <span className={`course-card__active-until${(pastCourseEnd || scheduledDeletion) ? ' course-card__active-until--expired' : ''}`}>
               Active until {activeUntil}
             </span>
@@ -225,6 +232,7 @@ export function CourseCard({ course }: Props) {
           course={course}
           onClose={() => setManageSelfProvisionOpen(false)}
           namespaces={existingSelfProvisionedNamespaces}
+          trackedNamespaces={trackedNamespaces}
         />
       )}
     </>

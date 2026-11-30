@@ -1,4 +1,4 @@
-import type { CourseUnitRealisation, NamespaceInfo } from '@common/types'
+import type { CourseUnitRealisation, NamespaceInfo, TrackedNamespace } from '@common/types'
 import './ManageModal.css'
 import { Modal } from './Modal'
 import { Fragment } from 'react/jsx-runtime'
@@ -7,10 +7,11 @@ import { formatDate } from '../utils'
 interface Props {
   course: CourseUnitRealisation
   namespaces: NamespaceInfo[]
+  trackedNamespaces: TrackedNamespace[]
   onClose: () => void
 }
 
-export function ManageSelfProvisionModal({ course, namespaces, onClose }: Props) {
+export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces, onClose }: Props) {
   const displayName = (course.name.fi ?? course.name.en ?? course.id) as string
   const namespacesCreated = namespaces.length > 0
 
@@ -33,6 +34,7 @@ export function ManageSelfProvisionModal({ course, namespaces, onClose }: Props)
                   <tr>
                     <th>Name</th>
                     <th>Provisioner</th>
+                    <th>DB</th>
                     <th>Created</th>
                     <th></th>
                   </tr>
@@ -43,6 +45,7 @@ export function ManageSelfProvisionModal({ course, namespaces, onClose }: Props)
                       <tr>
                         <td><code className="ns-table__name">{ns.name}</code></td>
                         <td>{ns.provisioner}</td>
+                        <td>{trackedNamespaces.find(tns => tns.namespaceName === ns.name)?.databaseRequested ? 'Yes' : 'No'}</td>
                         <td>{formatDate(ns.created)}</td>
                         <td className="ns-table__actions">
                           <button

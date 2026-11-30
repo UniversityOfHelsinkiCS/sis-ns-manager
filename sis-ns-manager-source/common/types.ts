@@ -18,6 +18,20 @@ export interface NamespaceInfo {
   studentCount: number
 }
 
+export interface TrackedNamespace {
+  id: number
+  selfServiceCourseId: number
+  provisionerUserId: string
+  provisionerUsername: string
+  namespaceName: string
+  databaseRequested: boolean
+  demoOnly: boolean
+  courseName: string
+  courseCode: string
+  createdAt: Date
+  updatedAt: Date
+}
+
 // --- SIS CourseUnitRealisation ---
 // Mirrors the Sequelize model at:
 // https://github.com/UniversityOfHelsinkiCS/sis-importer/blob/master/importer-db-api/src/models/CourseUnitRealisation.js

@@ -101,8 +101,20 @@ dbRouter.get('/self-service-courses/:id/self-provisioned-namespaces', requireCou
       res.status(400).send({ message: 'Course ID was expected as a string' })
       return
     }
-    const namespaces = await getTrackedSelfProvisionedNamespaces(courseId)
-    res.json(namespaces)
+    const { namespaces } = await getTrackedSelfProvisionedNamespaces(courseId, demoOnly)
+    res.json(namespaces.map(ns => ({
+      id: ns.id,
+      selfServiceCourseId: ns.self_service_course_id,
+      provisionerUserId: ns.provisioner_user_id,
+      provisionerUsername: ns.provisioner_username,
+      namespaceName: ns.namespace_name,
+      databaseRequested: ns.database_requested,
+      demoOnly: ns.demo_only,
+      courseName: ns.selfServiceCourse?.source_course_name ?? '',
+      courseCode: ns.selfServiceCourse?.course_unit_realisation_code ?? '',
+      createdAt: ns.created_at,
+      updatedAt: ns.updated_at
+    })))
   } catch (err) {
     console.error(err)
     res.status(500).send({ message: (err as Error).message })
