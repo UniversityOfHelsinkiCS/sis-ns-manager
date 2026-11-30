@@ -32,10 +32,12 @@ dbRouter.post('/allow-self-provisioning/:id', requireCourseOwner, async (
       res.status(400).send({ message: 'Course ID was expected as a string' })
       return
     }
+    const courseEndDate = new Date(endDate as string)
+    courseEndDate.setDate(courseEndDate.getDate() + 60)
     let selfServiceCourseId: number
     try {
       selfServiceCourseId = await createSelfServiceCourse(
-        courseId, courseName, startDate, endDate, true, user.username, demoOnly, nsPrefix
+        courseId, courseName, startDate, courseEndDate.toISOString(), true, user.username, demoOnly, nsPrefix
       )
     } catch (err) {
       console.error(err)
