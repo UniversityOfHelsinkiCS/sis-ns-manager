@@ -8,7 +8,7 @@ import {
   getSelfServiceCourseByCourseCode,
   getTrackedSelfProvisionedNamespaces,
   getSelfServiceCourseManualUsers,
-  createSelfServiceCourseResponsibility
+  createSelfServiceCourseResponsibilities
 } from '../utils/dbService.ts'
 
 const dbRouter = express.Router()
@@ -130,8 +130,8 @@ dbRouter.get('/self-service-courses/:id/manual-users', requireCourseOwner, async
       res.status(400).send({ message: 'Course ID was expected as a string' })
       return
     }
-    const manualUsers = await getSelfServiceCourseManualUsers(courseId)
-    res.json(manualUsers)
+    const manualUsers = await getSelfServiceCourseManualUsers(courseId, demoOnly)
+    res.json(manualUsers.usernames)
   } catch (err) {
     console.error(err)
     res.status(500).send({ message: (err as Error).message })

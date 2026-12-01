@@ -43,6 +43,14 @@ export function CourseCard({ course }: Props) {
   )
   const trackedNamespaces = Array.isArray(trackedNamespacesData) ? trackedNamespacesData : []
 
+  // Manually added admin users for student-provisioned namespaces.
+  const { data: manualUsersData } = useApi<string[]>(
+    ['manualUsers', course.id],
+    `/api/db/self-service-courses/${course.id}/manual-users`,
+    'GET'
+  )
+  const manualUsers = Array.isArray(manualUsersData) ? manualUsersData : []
+
   // Creation is binary: more than one namespace means group mode. Namespace
   // names are user-defined, so the "Group N" number is just the creation order.
   const groupMode = courseNamespaces.length > 1
@@ -232,7 +240,9 @@ export function CourseCard({ course }: Props) {
           course={course}
           onClose={() => setManageSelfProvisionOpen(false)}
           namespaces={existingSelfProvisionedNamespaces}
+          onDeleted={() => { refetchSelfService() }}
           trackedNamespaces={trackedNamespaces}
+          manualUsers={manualUsers}
         />
       )}
     </>

@@ -1,8 +1,8 @@
 import type { CourseUnitRealisation, NamespaceInfo, Student, TrackedNamespace } from '@common/types'
 import './ManageModal.css'
 import { useState } from 'react'
-import { getActiveUntil } from '../utils'
-import { deleteNamespace, errorMessage } from '../util/okdApi'
+import { getActiveUntil, USERNAME_MAX, validateUsername } from '../utils'
+import { deleteNamespace, errorMessage, addNamespaceUsernames } from '../util/okdApi'
 import { Modal } from './Modal'
 import { NamespaceMembers } from './NamespaceMembers'
 import { Fragment } from 'react/jsx-runtime'
@@ -12,14 +12,22 @@ interface Props {
   course: CourseUnitRealisation
   namespaces: NamespaceInfo[]
   trackedNamespaces: TrackedNamespace[]
+  manualUsers: string[]
   onClose: () => void
   onDeleted: () => void
 }
 
-export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces, onClose, onDeleted }: Props) {
+interface ManualUser {
+  username: string
+}
+
+export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces, manualUsers: initialManualUsers, onClose, onDeleted }: Props) {
   const [confirmation, setConfirmation] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  
+  const [manualUsername, setManualUsername] = useState('')
+  const [manualUsers, setManualUsers] = useState<ManualUser[]>(initialManualUsers.map(user => ({ username: user })))
 
   // Per-row deletion of group namespaces: the name of the group namespace whose
   // inline type-to-confirm is currently open, and the text typed into it.
@@ -90,6 +98,31 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
   const confirmToken = course.id
   const confirmed = confirmation === confirmToken
   const columnCount = 5
+  
+  const trimmedManualUsername = manualUsername.trim().toLowerCase()
+  const manualUsernameError = trimmedManualUsername ? validateUsername(trimmedManualUsername) : null
+  const manualUsernameTaken = manualUsers.some(user => user.username === trimmedManualUsername)
+  const canAddManualUser =
+    !!trimmedManualUsername &&
+    !manualUsernameError &&
+    !manualUsernameTaken
+
+  const manualUsersChanged = manualUsers.some(user => !initialManualUsers.some(init => init === user.username)) ||
+    initialManualUsers.some(init => !manualUsers.some(user => user.username === init))
+  
+  function addManualUser() {
+    if (!canAddManualUser) return
+    setManualUsers(prev => [...prev, { username: trimmedManualUsername }])
+    setManualUsername('')
+  }
+
+  function removeManualUser(username: string) {
+    setManualUsers(prev => prev.filter(user => user.username !== username))
+  }
+
+  function handleSaveChanges() {
+    // Implement the logic to save changes to manual users
+  }
 
 
   return (
@@ -178,6 +211,59 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
               )}
       </div>
 
+      <div className="modal-field">
+        <span className="modal-field__label">Namespace admins</span>
+        <div className="modal-manual-users__row">
+          <input
+            className="modal-field__input"
+            type="text"
+            placeholder="username"
+            value={manualUsername}
+            onChange={e => setManualUsername(e.target.value.toLocaleLowerCase())}
+            maxLength={USERNAME_MAX}
+            onKeyDown={e => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                addManualUser()
+              }
+            }}
+            disabled={loading}
+            spellCheck={false}
+            autoComplete="off"
+          />
+          <button
+            className="btn btn--secondary btn--sm"
+            onClick={addManualUser}
+            disabled={!canAddManualUser || loading}
+          >
+            Add
+          </button>
+        </div>
+        {trimmedManualUsername && manualUsernameError && (
+          <span className="modal-field__error">{manualUsernameError}</span>
+        )}
+        {trimmedManualUsername && !manualUsernameError && manualUsernameTaken && (
+          <span className="modal-field__error">Already added</span>
+        )}
+
+        {manualUsers.length > 0 && (
+          <ul className="modal-manual-users__list">
+            {manualUsers.map(user => (
+              <li key={user.username} className="modal-manual-users__item">
+                <span className="modal-manual-users__name">{user.username}</span>
+                <button
+                  className="btn btn--secondary btn--sm"
+                  onClick={() => removeManualUser(user.username)}
+                  disabled={loading}
+                >
+                  Remove
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
       {canDelete && (
         <div className="manage-delete">
           <p className="manage-delete__description">
@@ -211,6 +297,9 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
       <div className="modal__footer">
         <button className="btn btn--secondary" onClick={onClose}>
           {canDelete ? 'Cancel' : 'Close'}
+        </button>
+        <button className="btn btn--primary" onClick={handleSaveChanges} disabled={!manualUsersChanged || loading}>
+          Save changes
         </button>
         {canDelete && (
           <button

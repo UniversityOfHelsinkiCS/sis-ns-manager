@@ -67,10 +67,14 @@ export const getTrackedSelfProvisionedNamespaces = async (
 }
 
 export const getSelfServiceCourseManualUsers = async (
-    self_service_course_code: string
+    self_service_course_code: string,
+    demo_only: boolean = false
 ): Promise<{ usernames: string[] }> => {
   const course = await SelfServiceCourse.findOne({
-    where: { course_unit_realisation_code: self_service_course_code },
+    where: {
+      course_unit_realisation_code: self_service_course_code,
+      demo_only: demo_only
+     },
     include: [{
       model: SelfServiceCourseResponsibility,
       as: 'responsibilities',
@@ -78,7 +82,9 @@ export const getSelfServiceCourseManualUsers = async (
     }]
   })
   if (!course) {
-    throw new Error('Self-service course not found')
+    return {
+      usernames: []
+    }
   }
   return { usernames: course.responsibilities
     .map(user => user.responsible_person_id)
