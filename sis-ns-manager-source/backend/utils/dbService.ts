@@ -86,18 +86,20 @@ export const getSelfServiceCourseManualUsers = async (
   }
 }
 
-export const createSelfServiceCourseResponsibility = async (
+export const createSelfServiceCourseResponsibilities = async (
     self_service_course_id: number,
-    responsibility: string,
+    responsibilities: string[],
     demo_only: boolean
-): Promise<number> => {
+): Promise<number[]> => {
   const now = new Date()
-  const self_service_course_responsibility = await SelfServiceCourseResponsibility.create({
-    self_service_course_id,
-    responsible_person_id: responsibility,
-    demo_only,
-    created_at: now,
-    updated_at: now
-  })
-  return self_service_course_responsibility.id
+  const createdResponsibilities = await SelfServiceCourseResponsibility.bulkCreate(
+    responsibilities.map(responsibility => ({
+      self_service_course_id,
+      responsible_person_id: responsibility,
+      demo_only,
+      created_at: now,
+      updated_at: now
+    }))
+  )
+  return createdResponsibilities.map(r => r.id)
 }

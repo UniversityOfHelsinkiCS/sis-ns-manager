@@ -45,10 +45,7 @@ dbRouter.post('/allow-self-provisioning/:id', requireCourseOwner, async (
       return
     }
     try {
-      for (const username of usernames) {
-        await createSelfServiceCourseResponsibility(selfServiceCourseId, username, demoOnly)
-      }
-      await createSelfServiceCourseResponsibility(selfServiceCourseId, user.username, demoOnly)
+      await createSelfServiceCourseResponsibilities(selfServiceCourseId, [...usernames, user.username], demoOnly)
       res.status(201).send({ nsPrefix, endDate })
     } catch (err) {
       await deleteSelfServiceCourse(selfServiceCourseId)
