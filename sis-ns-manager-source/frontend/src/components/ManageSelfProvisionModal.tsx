@@ -1,10 +1,9 @@
-import type { CourseUnitRealisation, NamespaceInfo, Student, TrackedNamespace } from '@common/types'
+import type { CourseUnitRealisation, NamespaceInfo, TrackedNamespace } from '@common/types'
 import './ManageModal.css'
 import { useState } from 'react'
 import { getActiveUntil, USERNAME_MAX, validateUsername } from '../utils'
 import { deleteNamespace, errorMessage, addNamespaceUsernames } from '../util/okdApi'
 import { Modal } from './Modal'
-import { NamespaceMembers } from './NamespaceMembers'
 import { Fragment } from 'react/jsx-runtime'
 import { formatDate } from '../utils'
 
