@@ -41,6 +41,18 @@ export const deleteSelfServiceCourse = async (
   })
 }
 
+export const deleteSelfServiceCourseManualUsers = async (
+    self_service_course_id: number,
+    usernames: string[]
+): Promise<void> => {
+  await SelfServiceCourseResponsibility.destroy({
+    where: {
+      self_service_course_id,
+      responsible_person_id: usernames
+    }
+  })
+}
+
 export const getSelfServiceCourseByCourseCode = async (
     course_code: string
 ): Promise<SelfServiceCourse|null> => {

@@ -14,6 +14,7 @@ import {
   patchNamespaceAnnotations,
   grantNamespaceAdmin,
   getAdminGroupMembers,
+  revokeNamespaceAdmin,
 } from '../utils/okdClient.ts'
 import { isDemoUser, isValidNamespaceName, isValidUsername } from '../utils/validations.ts'
 import { demoNamespaces, getDemoNamespaceUsers } from '../utils/demoData.ts'
@@ -104,6 +105,64 @@ okdRouter.delete('/namespaces/self-provisioned/:id/:nsName', requireCourseOwner,
   await patchNamespaceAnnotations(name, { [SELF_PROVISION_END_DATE_ANNOTATION]: endDate })
 
   res.json({ name, endDate })
+})
+
+// POST /api/okd/namespaces/self-provisioned/:id/users — add manual users to all self-provisioned namespaces of the given course.
+okdRouter.post('/namespaces/self-provisioned/:id/users', requireCourseOwner, async (req, res) => {
+  const user = req.user as User
+  const courseId = req.params.id
+  if (typeof courseId !== 'string') {
+    res.status(400).json({ message: 'Invalid courseId' })
+    return
+  }
+
+  if (isDemoUser(user)) {
+    res.status(201).json({ courseId })
+    return
+  }
+
+  const namespaces = await listNamespacesByAnnotation(SELF_PROVISION_COURSE_ANNOTATION, courseId)
+
+  const { usernames: manualUsernames } = req.body as {
+    usernames?: string[]
+  }
+  const extraUsernames = Array.isArray(manualUsernames) ? manualUsernames : []
+  const invalid = extraUsernames.filter((u) => !isValidUsername(u))
+  if (invalid.length > 0) {
+    res.status(400).json({ message: `Invalid username(s): ${invalid.join(', ')}` })
+    return
+  }
+
+  await Promise.all(namespaces.map(ns => grantNamespaceAdmin(ns.metadata?.name as string, extraUsernames)))
+  res.status(201).json({ courseId })
+})
+
+okdRouter.delete('/namespaces/self-provisioned/:id/users', requireCourseOwner, async (req, res) => {
+  const user = req.user as User
+  const courseId = req.params.id
+  if (typeof courseId !== 'string') {
+    res.status(400).json({ message: 'Invalid courseId' })
+    return
+  }
+
+  const { usernames: manualUsernames } = req.body as {
+    usernames?: string[]
+  }
+  const extraUsernames = Array.isArray(manualUsernames) ? manualUsernames : []
+  const invalid = extraUsernames.filter((u) => !isValidUsername(u))
+  if (invalid.length > 0) {
+    res.status(400).json({ message: `Invalid username(s): ${invalid.join(', ')}` })
+    return
+  }
+
+  if (isDemoUser(user)) {
+    res.status(201).json({ courseId })
+    return
+  }
+
+  const namespaces = await listNamespacesByAnnotation(SELF_PROVISION_COURSE_ANNOTATION, courseId)
+  await Promise.all(namespaces.map(ns => revokeNamespaceAdmin(ns.metadata?.name as string, extraUsernames)))
+  res.status(201).json({ courseId })
 })
 
 // POST /api/okd/namespaces/:id — self-provision the namespace :id for a course.

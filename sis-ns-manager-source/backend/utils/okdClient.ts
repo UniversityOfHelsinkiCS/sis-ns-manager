@@ -211,3 +211,32 @@ export const grantNamespaceAdmin = async (
   await ensureAdminGroup(namespace, usernames)
   await ensureGroupAdminBinding(namespace)
 }
+
+export const revokeNamespaceAdmin = async (
+  namespace: string,
+  usernames: string[],
+) => {
+  const { core, custom } = clients()
+  const name = adminGroupName(namespace)
+
+  let current: string[] | null = null
+  try {
+    const group = (await custom.getClusterCustomObject({
+      ...GROUP_API,
+      name,
+    })) as unknown as { users?: string[] }
+    current = group.users ?? []
+  } catch (err) {
+    if (errStatus(err) !== 404) throw err
+  }
+
+  if (current === null) return
+
+  const remaining = current.filter(u => !usernames.includes(u))
+  if (remaining.length === current.length) return
+
+  await custom.patchClusterCustomObject(
+    { ...GROUP_API, name, body: { users: remaining } },
+    setHeaderOptions('Content-Type', PatchStrategy.MergePatch),
+  )
+}

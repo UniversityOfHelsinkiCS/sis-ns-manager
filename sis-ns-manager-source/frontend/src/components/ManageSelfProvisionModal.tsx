@@ -2,7 +2,13 @@ import type { CourseUnitRealisation, NamespaceInfo, TrackedNamespace } from '@co
 import './ManageModal.css'
 import { useState } from 'react'
 import { getActiveUntil, USERNAME_MAX, validateUsername } from '../utils'
-import { deleteSelfProvisionedNamespace, errorMessage, addNamespaceUsernames } from '../util/okdApi'
+import {
+  deleteSelfProvisionedNamespace,
+  errorMessage,
+  addSelfProvisionedNamespaceUsernames,
+  deleteSelfProvisionedNamespaceUsernames,
+} from '../util/okdApi'
+import { addSelfServiceCourseManualUsers, deleteSelfServiceCourseManualUsers } from '../util/dbApi'
 import { Modal } from './Modal'
 import { Fragment } from 'react/jsx-runtime'
 import { formatDate } from '../utils'
@@ -14,13 +20,14 @@ interface Props {
   manualUsers: string[]
   onClose: () => void
   onDeleted: () => void
+  onAddManualUsers: () => void
 }
 
 interface ManualUser {
   username: string
 }
 
-export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces, manualUsers: initialManualUsers, onClose, onDeleted }: Props) {
+export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces, manualUsers: initialManualUsers, onClose, onDeleted, onAddManualUsers }: Props) {
   const [confirmation, setConfirmation] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -125,8 +132,26 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     setManualUsers(prev => prev.filter(user => user.username !== username))
   }
 
-  function handleSaveChanges() {
-    // Implement the logic to save changes to manual users
+  async function handleSaveChanges() {
+    setLoading(true)
+    setError(null)
+    try {
+      const deletedManualUsers = initialManualUsers.filter(init => !manualUsers.some(user => user.username === init))
+      const addedManualUsers = manualUsers.filter(user => !initialManualUsers.includes(user.username)).map(user => user.username)
+      await addSelfServiceCourseManualUsers(course.id, addedManualUsers)
+      if (addedManualUsers.length > 0) {
+        await addSelfProvisionedNamespaceUsernames(course.id, addedManualUsers)
+      }
+      await deleteSelfServiceCourseManualUsers(course.id, deletedManualUsers)
+      if (deletedManualUsers.length > 0) {
+        await deleteSelfProvisionedNamespaceUsernames(course.id, deletedManualUsers)
+      }
+      onAddManualUsers()
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to update manual users'))
+    } finally {
+      setLoading(false)
+    }
   }
 
 
@@ -307,7 +332,11 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
         <button className="btn btn--secondary" onClick={onClose}>
           {canDelete ? 'Cancel' : 'Close'}
         </button>
-        <button className="btn btn--primary" onClick={handleSaveChanges} disabled={!manualUsersChanged || loading}>
+        <button
+          className="btn btn--primary"
+          onClick={handleSaveChanges}
+          disabled={!manualUsersChanged || loading}
+        >
           Save changes
         </button>
         {canDelete && (

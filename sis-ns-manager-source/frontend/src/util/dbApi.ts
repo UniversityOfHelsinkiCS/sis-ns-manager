@@ -18,6 +18,26 @@ export const allowSelfProvisioning = async (
   return data
 }
 
+export const addSelfServiceCourseManualUsers = async (
+  courseId: string,
+  usernames: string[] = []
+) => {
+  const { data } = await axios.post(`/api/db/self-service-courses/${encodeURIComponent(courseId)}/manual-users`, {
+    usernames
+  })
+  return data
+}
+
+export const deleteSelfServiceCourseManualUsers = async (
+  courseId: string,
+  usernames: string[] = []
+) => {
+  const { data } = await axios.delete(`/api/db/self-service-courses/${encodeURIComponent(courseId)}/manual-users`, {
+    data: { usernames }
+  })
+  return data
+}
+
 export const errorMessage = (err: unknown, fallback: string) => {
   if (axios.isAxiosError(err)) {
     return (err.response?.data as { message?: string })?.message ?? err.message

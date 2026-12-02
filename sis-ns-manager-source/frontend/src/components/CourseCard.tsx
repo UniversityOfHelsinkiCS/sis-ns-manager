@@ -44,7 +44,7 @@ export function CourseCard({ course }: Props) {
   const trackedNamespaces = Array.isArray(trackedNamespacesData) ? trackedNamespacesData : []
 
   // Manually added admin users for student-provisioned namespaces.
-  const { data: manualUsersData } = useApi<string[]>(
+  const { data: manualUsersData, refetch: refetchManualUsers } = useApi<string[]>(
     ['manualUsers', course.id],
     `/api/db/self-service-courses/${course.id}/manual-users`,
     'GET'
@@ -241,6 +241,7 @@ export function CourseCard({ course }: Props) {
           onClose={() => setManageSelfProvisionOpen(false)}
           namespaces={existingSelfProvisionedNamespaces}
           onDeleted={() => { refetchSelfService() }}
+          onAddManualUsers={() => { refetchManualUsers() }}
           trackedNamespaces={trackedNamespaces}
           manualUsers={manualUsers}
         />
