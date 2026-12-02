@@ -36,6 +36,9 @@ export const getNamespaceUsers = async (name: string): Promise<string[]> => {
 export const deleteNamespace = (name: string) =>
   axios.delete(`/api/okd/namespaces/${encodeURIComponent(name)}`)
 
+export const deleteSelfProvisionedNamespace = (courseId: string, nsName: string) =>
+  axios.delete(`/api/okd/namespaces/self-provisioned/${encodeURIComponent(courseId)}/${encodeURIComponent(nsName)}`)
+
 // Extracts a user-facing message from an axios error (the backend sends
 // { message }), falling back to a generic string.
 export const errorMessage = (err: unknown, fallback: string): string => {

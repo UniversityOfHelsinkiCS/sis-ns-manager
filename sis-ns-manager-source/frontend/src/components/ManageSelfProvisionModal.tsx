@@ -2,7 +2,7 @@ import type { CourseUnitRealisation, NamespaceInfo, TrackedNamespace } from '@co
 import './ManageModal.css'
 import { useState } from 'react'
 import { getActiveUntil, USERNAME_MAX, validateUsername } from '../utils'
-import { deleteNamespace, errorMessage, addNamespaceUsernames } from '../util/okdApi'
+import { deleteSelfProvisionedNamespace, errorMessage, addNamespaceUsernames } from '../util/okdApi'
 import { Modal } from './Modal'
 import { Fragment } from 'react/jsx-runtime'
 import { formatDate } from '../utils'
@@ -63,11 +63,15 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     setLoading(true)
     setError(null)
     try {
-      await Promise.all(pending.map(ns => deleteNamespace(ns.name)))
+      await Promise.all(pending.map(ns => {
+        return deleteSelfProvisionedNamespace(course.id, ns.name).then(() => {
+          setScheduled(prev => new Set(prev).add(ns.name))
+        })
+      }))
       onDeleted()
-      onClose()
     } catch (err) {
       setError(errorMessage(err, 'Failed to delete namespaces'))
+    } finally {
       setLoading(false)
     }
   }
@@ -85,11 +89,13 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     setLoading(true)
     setError(null)
     try {
-      await deleteNamespace(name)
+      await deleteSelfProvisionedNamespace(course.id, name)
       setScheduled(prev => new Set(prev).add(name))
       cancelRowConfirm()
+      onDeleted()
     } catch (err) {
       setError(errorMessage(err, 'Failed to delete namespace'))
+    } finally {
       setLoading(false)
     }
   }
@@ -151,12 +157,15 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
                 <tbody>
                   {namespaces.map(ns => (
                     <Fragment key={ns.name}>
-                      <tr>
+                      <tr className={scheduled.has(ns.name) ? 'ns-table__row--scheduled' : undefined}>
                         <td><code className="ns-table__name">{ns.name}</code></td>
                         <td>{ns.provisioner}</td>
                         <td>{trackedNamespaces.find(tns => tns.namespaceName === ns.name)?.databaseRequested ? 'Yes' : 'No'}</td>
                         <td>{formatDate(ns.created)}</td>
                         <td className="ns-table__actions">
+                          {scheduled.has(ns.name) ? (
+                            <span className="ns-table__scheduled">Scheduled</span>
+                          ) : (
                               <button
                                 className="btn btn--secondary btn--sm"
                                 onClick={() => startRowConfirm(ns.name)}
@@ -164,6 +173,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
                               >
                                 Delete
                               </button>
+                          )}
                         </td>
                       </tr>
                       {rowConfirm === ns.name && (
