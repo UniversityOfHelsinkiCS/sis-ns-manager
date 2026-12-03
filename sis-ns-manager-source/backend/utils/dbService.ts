@@ -7,6 +7,29 @@ import {
 } from './okdClient.ts'
 import '../db/associations.ts'
 
+const getDisabledSelfServiceCourseByCourseCode = async (
+    course_unit_realisation_code: string
+): Promise<SelfServiceCourse|null> => {
+  return await SelfServiceCourse.findOne({
+    where: {
+      course_unit_realisation_code: course_unit_realisation_code,
+      self_service_enabled: false
+    }
+  })
+}
+
+const enableSelfServiceCourse = async (
+    self_service_course_id: number
+): Promise<void> => {
+  const now = new Date()
+  await SelfServiceCourse.update({
+    self_service_enabled: true,
+    updated_at: now
+  },
+    { where: { id: self_service_course_id } }
+  )
+}
+
 export const createSelfServiceCourse = async (
     course_unit_realisation_code: string,
     source_course_name: string,
@@ -18,6 +41,11 @@ export const createSelfServiceCourse = async (
     ns_prefix: string
 ): Promise<number> => {
   const now = new Date()
+  const existingCourse = await getDisabledSelfServiceCourseByCourseCode(course_unit_realisation_code)
+  if (existingCourse) {
+    await enableSelfServiceCourse(existingCourse.id)
+    return existingCourse.id
+  }
   const self_service_course = await SelfServiceCourse.create({
     course_unit_realisation_code,
     source_course_name,
@@ -31,6 +59,22 @@ export const createSelfServiceCourse = async (
     updated_at: now
   })
   return self_service_course.id
+}
+
+export const disableSelfServiceCourse = async (
+    self_service_course_id: number
+): Promise<void> => {
+  const now = new Date()
+  await SelfServiceCourse.update({
+    self_service_enabled: false,
+    updated_at: now,
+    allowing_teacher_username: null
+  },
+    { where: { id: self_service_course_id } }
+  )
+  await SelfServiceCourseResponsibility.destroy({
+    where: { self_service_course_id }
+  })
 }
 
 export const deleteSelfServiceCourse = async (

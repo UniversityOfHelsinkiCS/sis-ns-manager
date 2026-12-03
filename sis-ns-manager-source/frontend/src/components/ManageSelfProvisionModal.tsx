@@ -43,6 +43,8 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
   const displayName = (course.name.fi ?? course.name.en ?? course.id) as string
   const namespacesCreated = namespaces.length > 0
 
+  const [selfProvisionEnabled, setSelfProvisionEnabled] = useState(true)
+
   // Namespaces already scheduled for deletion — seeded from the current data
   // (endDate pulled forward well before the normal grace window) and extended
   // optimistically as the user deletes rows, so the table reflects it without
@@ -79,6 +81,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     } catch (err) {
       setError(errorMessage(err, 'Failed to delete namespaces'))
     } finally {
+      setConfirmation('')
       setLoading(false)
     }
   }
@@ -149,6 +152,32 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
       onAddManualUsers()
     } catch (err) {
       setError(errorMessage(err, 'Failed to update manual users'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleToggleSelfProvision() {
+    setLoading(true)
+    setError(null)
+    try {
+      // Insert calling API to toggle self-provisioning
+      setSelfProvisionEnabled(prev => !prev)
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to toggle self-provisioning'))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  async function handleRemoveSelfProvision() {
+    setLoading(true)
+    setError(null)
+    try {
+      // Insert calling API to remove self-provisioning
+      setSelfProvisionEnabled(false)
+    } catch (err) {
+      setError(errorMessage(err, 'Failed to remove self-provisioning'))
     } finally {
       setLoading(false)
     }
@@ -318,9 +347,31 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
           />
         </div>
       )}
+      {!canDelete && !selfProvisionEnabled && (
+        <div className="manage-delete">
+          <p className="manage-delete__description">
+            Self-provisioning is paused. If you only want to pause it, no further action is needed.
+
+            Removing self-provisioning deletes its configuration and returns namespace control to the responsible
+            teachers for this course. To use it again, you'll need to set it up again, including the namespace
+            prefix and any namespace admins.
+
+            Type the course code below to confirm.
+          </p>
+          <code className="modal-field__value">{confirmToken}</code>
+          <input
+            className="manage-delete__input"
+            type="text"
+            placeholder={confirmToken}
+            value={confirmation}
+            onChange={e => setConfirmation(e.target.value)}
+            disabled={loading}
+          />
+        </div>
+      )}
       {(!canDelete && namespacesCreated) && (
         <p className="manage-delete__none">
-          All namespaces are already scheduled for deletion.
+          All namespaces are scheduled for deletion.
         </p>
       )}
 
@@ -331,6 +382,10 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
       <div className="modal__footer">
         <button className="btn btn--secondary" onClick={onClose}>
           {canDelete ? 'Cancel' : 'Close'}
+        </button>
+        <button className="btn btn--secondary" onClick={handleToggleSelfProvision}>
+          {selfProvisionEnabled ? 'Pause ' : 'Resume '}
+          Self-Provisioning
         </button>
         <button
           className="btn btn--primary"
@@ -348,6 +403,15 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
             {loading
               ? 'Deleting…'
               : partial ? 'Delete remaining namespaces' : 'Delete all namespaces'}
+          </button>
+        )}
+        {(!canDelete && !selfProvisionEnabled) && (
+          <button
+            className="btn btn--danger"
+            onClick={handleRemoveSelfProvision}
+            disabled={!confirmed || loading}
+          >
+            Remove Self-Provisioning
           </button>
         )}
       </div>

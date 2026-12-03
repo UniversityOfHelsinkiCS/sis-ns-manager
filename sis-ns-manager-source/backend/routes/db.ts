@@ -10,7 +10,8 @@ import {
   getTrackedSelfProvisionedNamespaces,
   getSelfServiceCourseManualUsers,
   createSelfServiceCourseResponsibilities,
-  deleteSelfServiceCourseManualUsers
+  deleteSelfServiceCourseManualUsers,
+  disableSelfServiceCourse,
 } from '../utils/dbService.ts'
 
 const dbRouter = express.Router()
@@ -55,6 +56,29 @@ dbRouter.post('/allow-self-provisioning/:id', requireCourseOwner, async (
       res.status(500).send({ message: (err as Error).message })
       return
     }
+  } catch (err) {
+    console.error(err)
+    res.status(500).send({ message: (err as Error).message })
+  }
+})
+
+dbRouter.post('/disallow-self-provisioning/:id', requireCourseOwner, async (
+  req: express.Request, res: express.Response
+) => {
+  try {
+    const { id: courseId } = req.params
+    if (typeof courseId !== 'string') {
+      console.error('Expected course ID as a string')
+      res.status(400).send({ message: 'Course ID was expected as a string' })
+      return
+    }
+    const selfServiceCourse = await getSelfServiceCourseByCourseCode(courseId)
+    if (!selfServiceCourse) {
+      res.status(404).send({ message: 'Self-service course not found' })
+      return
+    }
+    await disableSelfServiceCourse(selfServiceCourse.id)
+    res.status(200).send({ message: 'Self-provisioning disallowed' })
   } catch (err) {
     console.error(err)
     res.status(500).send({ message: (err as Error).message })
