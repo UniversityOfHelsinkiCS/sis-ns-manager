@@ -302,7 +302,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
         <div className="manage-delete">
           <p className="manage-delete__description">
                 Deleting schedules {partial ? 'the remaining ' : 'all '}
-                {pending.length} self-provisioned namespace{pending.length !== 1 ? 's ' : ' '}
+                {pending.length} self-provisioned namespace{(pending.length !== 1 || !partial) ? 's ' : ' '}
                 for removal. They remain available for a 1-day grace period and are
                 permanently deleted tomorrow ({deletionDate}). Type the course id
                 below to confirm.
