@@ -223,6 +223,7 @@ export function CourseCard({ course }: Props) {
           onCreated={() => {
             setSelfProvisionOpen(false)
             void refetchSelfService()
+            void refetchManualUsers()
           }}
         />
       )}
