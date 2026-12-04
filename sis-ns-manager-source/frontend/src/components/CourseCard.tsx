@@ -246,7 +246,7 @@ export function CourseCard({ course }: Props) {
           course={course}
           onClose={() => setManageSelfProvisionOpen(false)}
           namespaces={existingSelfProvisionedNamespaces}
-          onDeleted={() => { refetchSelfService() }}
+          onDeleted={() => { refetch() }}
           onAddManualUsers={() => { refetchManualUsers() }}
           onChangeSelfProvision={() => { refetchSelfService() }}
           trackedNamespaces={trackedNamespaces}
