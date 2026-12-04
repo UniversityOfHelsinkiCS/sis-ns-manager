@@ -1,10 +1,6 @@
 import { SelfServiceCourse } from '../db/models/SelfServiceCourse.ts'
 import { SelfServiceCourseResponsibility } from '../db/models/SelfServiceCourseResponsibility.ts'
 import { TrackedNamespace } from '../db/models/TrackedNamespaces.ts'
-import {
-  COURSE_ANNOTATION,
-  listNamespacesByAnnotation
-} from './okdClient.ts'
 import '../db/associations.ts'
 
 const getDisabledSelfServiceCourseByCourseCode = async (
