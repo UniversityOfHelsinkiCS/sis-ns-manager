@@ -8,7 +8,7 @@ export const allowSelfProvisioning = async (
   nsPrefix: string,
   usernames: string[] = []
 ) => {
-  const { data } = await axios.post(`/api/db/allow-self-provisioning/${encodeURIComponent(courseId)}`, {
+  const { data } = await axios.post(`/api/db/self-service-courses/${encodeURIComponent(courseId)}/allow`, {
     nsPrefix,
     usernames,
     courseName,

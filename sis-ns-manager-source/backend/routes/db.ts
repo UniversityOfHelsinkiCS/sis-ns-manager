@@ -16,8 +16,8 @@ import {
 
 const dbRouter = express.Router()
 
-// POST /api/db/allow-self-provisioning/:id — makes the course self-provisionable
-dbRouter.post('/allow-self-provisioning/:id', requireCourseOwner, async (
+// POST /api/db/self-service-courses/:id/allow — makes the course self-provisionable
+dbRouter.post('/self-service-courses/:id/allow', requireCourseOwner, async (
   req: express.Request, res: express.Response
 ) => {
   try {
@@ -62,8 +62,8 @@ dbRouter.post('/allow-self-provisioning/:id', requireCourseOwner, async (
   }
 })
 
-// POST /api/db/disallow-self-provisioning/:id — disallows self-provisioning for the course
-dbRouter.post('/disallow-self-provisioning/:id', requireCourseOwner, async (
+// POST /api/db/self-service-courses/:id/disallow — disallows self-provisioning for the course
+dbRouter.post('/self-service-courses/:id/disallow', requireCourseOwner, async (
   req: express.Request, res: express.Response
 ) => {
   try {
