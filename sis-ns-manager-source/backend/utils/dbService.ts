@@ -15,11 +15,19 @@ const getDisabledSelfServiceCourseByCourseCode = async (
 }
 
 const enableSelfServiceCourse = async (
-    self_service_course_id: number
+    self_service_course_id: number,
+    start_date: string,
+    end_date: string,
+    allowing_teacher_username: string,
+    demo_only: boolean
 ): Promise<void> => {
   const now = new Date()
   await SelfServiceCourse.update({
     self_service_enabled: true,
+    start_date,
+    end_date,
+    allowing_teacher_username,
+    demo_only,
     updated_at: now
   },
     { where: { id: self_service_course_id } }
@@ -39,7 +47,10 @@ export const createSelfServiceCourse = async (
   const now = new Date()
   const existingCourse = await getDisabledSelfServiceCourseByCourseCode(course_unit_realisation_code)
   if (existingCourse) {
-    await enableSelfServiceCourse(existingCourse.id)
+    if (typeof allowing_teacher_username !== 'string' || allowing_teacher_username.length === 0) {
+      throw new Error('Cannot re-enable self-service course without allowing teacher username')
+    }
+    await enableSelfServiceCourse(existingCourse.id, start_date, end_date, allowing_teacher_username, demo_only)
     return existingCourse.id
   }
   const self_service_course = await SelfServiceCourse.create({
@@ -71,6 +82,30 @@ export const disableSelfServiceCourse = async (
   await SelfServiceCourseResponsibility.destroy({
     where: { self_service_course_id }
   })
+}
+
+export const pauseSelfServiceCourse = async (
+    self_service_course_id: number
+): Promise<void> => {
+  const now = new Date()
+  await SelfServiceCourse.update({
+    self_service_enabled: false,
+    updated_at: now
+  },
+    { where: { id: self_service_course_id } }
+  )
+}
+
+export const resumeSelfServiceCourse = async (
+    self_service_course_id: number
+): Promise<void> => {
+  const now = new Date()
+  await SelfServiceCourse.update({
+    self_service_enabled: true,
+    updated_at: now
+  },
+    { where: { id: self_service_course_id } }
+  )
 }
 
 export const deleteSelfServiceCourse = async (

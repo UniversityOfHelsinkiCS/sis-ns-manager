@@ -8,7 +8,13 @@ import {
   addSelfProvisionedNamespaceUsernames,
   deleteSelfProvisionedNamespaceUsernames,
 } from '../util/okdApi'
-import { addSelfServiceCourseManualUsers, deleteSelfServiceCourseManualUsers } from '../util/dbApi'
+import {
+  addSelfServiceCourseManualUsers,
+  deleteSelfServiceCourseManualUsers,
+  pauseSelfProvisioning,
+  resumeSelfProvisioning,
+  disallowSelfProvisioning,
+} from '../util/dbApi'
 import { Modal } from './Modal'
 import { Fragment } from 'react/jsx-runtime'
 import { formatDate } from '../utils'
@@ -18,16 +24,18 @@ interface Props {
   namespaces: NamespaceInfo[]
   trackedNamespaces: TrackedNamespace[]
   manualUsers: string[]
+  selfProvisionEnabled: boolean
   onClose: () => void
   onDeleted: () => void
   onAddManualUsers: () => void
+  onChangeSelfProvision: () => void
 }
 
 interface ManualUser {
   username: string
 }
 
-export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces, manualUsers: initialManualUsers, onClose, onDeleted, onAddManualUsers }: Props) {
+export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces, manualUsers: initialManualUsers, selfProvisionEnabled: initialSelfProvisionEnabled, onClose, onDeleted, onAddManualUsers, onChangeSelfProvision }: Props) {
   const [confirmation, setConfirmation] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -43,7 +51,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
   const displayName = (course.name.fi ?? course.name.en ?? course.id) as string
   const namespacesCreated = namespaces.length > 0
 
-  const [selfProvisionEnabled, setSelfProvisionEnabled] = useState(true)
+  const [selfProvisionEnabled, setSelfProvisionEnabled] = useState(initialSelfProvisionEnabled)
 
   // Namespaces already scheduled for deletion — seeded from the current data
   // (endDate pulled forward well before the normal grace window) and extended
@@ -161,12 +169,17 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     setLoading(true)
     setError(null)
     try {
-      // Insert calling API to toggle self-provisioning
+      if (selfProvisionEnabled) {
+        await pauseSelfProvisioning(course.id)
+      } else {
+        await resumeSelfProvisioning(course.id)
+      }
       setSelfProvisionEnabled(prev => !prev)
     } catch (err) {
       setError(errorMessage(err, 'Failed to toggle self-provisioning'))
     } finally {
       setLoading(false)
+      onChangeSelfProvision()
     }
   }
 
@@ -174,11 +187,10 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     setLoading(true)
     setError(null)
     try {
-      // Insert calling API to remove self-provisioning
+      await disallowSelfProvisioning(course.id)
       setSelfProvisionEnabled(false)
     } catch (err) {
       setError(errorMessage(err, 'Failed to remove self-provisioning'))
-    } finally {
       setLoading(false)
     }
   }

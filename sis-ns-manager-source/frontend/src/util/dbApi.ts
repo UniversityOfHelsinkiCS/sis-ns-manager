@@ -44,3 +44,24 @@ export const errorMessage = (err: unknown, fallback: string) => {
   }
   return fallback
 }
+
+export const pauseSelfProvisioning = async (
+  courseId: string
+) => {
+  const { data } = await axios.post(`/api/db/self-service-courses/${encodeURIComponent(courseId)}/pause`)
+  return data
+}
+
+export const resumeSelfProvisioning = async (
+  courseId: string
+) => {
+  const { data } = await axios.post(`/api/db/self-service-courses/${encodeURIComponent(courseId)}/resume`)
+  return data
+}
+
+export const disallowSelfProvisioning = async (
+  courseId: string
+) => {
+  const { data } = await axios.post(`/api/db/self-service-courses/${encodeURIComponent(courseId)}/disallow`)
+  return data
+}

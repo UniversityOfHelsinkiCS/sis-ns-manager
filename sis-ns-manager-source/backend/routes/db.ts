@@ -12,6 +12,8 @@ import {
   createSelfServiceCourseResponsibilities,
   deleteSelfServiceCourseManualUsers,
   disableSelfServiceCourse,
+  pauseSelfServiceCourse,
+  resumeSelfServiceCourse,
 } from '../utils/dbService.ts'
 
 const dbRouter = express.Router()
@@ -86,6 +88,54 @@ dbRouter.post('/self-service-courses/:id/disallow', requireCourseOwner, async (
   }
 })
 
+// POST /api/db/self-service-courses/:id/pause — pauses self-provisioning for the course
+dbRouter.post('/self-service-courses/:id/pause', requireCourseOwner, async (
+  req: express.Request, res: express.Response
+) => {
+  try {
+    const { id: courseId } = req.params
+    if (typeof courseId !== 'string') {
+      console.error('Expected course ID as a string')
+      res.status(400).send({ message: 'Course ID was expected as a string' })
+      return
+    }
+    const selfServiceCourse = await getSelfServiceCourseByCourseCode(courseId)
+    if (!selfServiceCourse) {
+      res.status(404).send({ message: 'Self-service course not found' })
+      return
+    }
+    await pauseSelfServiceCourse(selfServiceCourse.id)
+    res.status(200).send({ message: 'Self-provisioning paused' })
+  } catch (err) {
+    console.error(err)
+    res.status(500).send({ message: (err as Error).message })
+  }
+})
+
+// POST /api/db/self-service-courses/:id/resume — resumes self-provisioning for the course
+dbRouter.post('/self-service-courses/:id/resume', requireCourseOwner, async (
+  req: express.Request, res: express.Response
+) => {
+  try {
+    const { id: courseId } = req.params
+    if (typeof courseId !== 'string') {
+      console.error('Expected course ID as a string')
+      res.status(400).send({ message: 'Course ID was expected as a string' })
+      return
+    }
+    const selfServiceCourse = await getSelfServiceCourseByCourseCode(courseId)
+    if (!selfServiceCourse) {
+      res.status(404).send({ message: 'Self-service course not found' })
+      return
+    }
+    await resumeSelfServiceCourse(selfServiceCourse.id)
+    res.status(200).send({ message: 'Self-provisioning resumed' })
+  } catch (err) {
+    console.error(err)
+    res.status(500).send({ message: (err as Error).message })
+  }
+})
+
 // GET /api/db/self-service-courses/:id — get details of the self-service courses for the given course
 dbRouter.get('/self-service-courses/:id', requireCourseOwner, async (
   req: express.Request, res: express.Response
@@ -107,6 +157,7 @@ dbRouter.get('/self-service-courses/:id', requireCourseOwner, async (
         courseCode: selfServiceCourse.course_unit_realisation_code,
         nsPrefix: selfServiceCourse.ns_prefix,
         selfServiceEnabled: selfServiceCourse.self_service_enabled,
+        allowingTeacherUsername: selfServiceCourse.allowing_teacher_username,
         demoOnly: selfServiceCourse.demo_only,
         startDate: selfServiceCourse.start_date,
         endDate: selfServiceCourse.end_date

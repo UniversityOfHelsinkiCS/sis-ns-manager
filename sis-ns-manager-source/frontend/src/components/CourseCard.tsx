@@ -91,13 +91,18 @@ export function CourseCard({ course }: Props) {
     .sort()[0]
   const activeUntil = formatDate(scheduledDeletion ?? activeUntilDate)
 
-  const { data: selfService, refetch: refetchSelfService } = useApi<{ selfServiceCourse: { selfServiceEnabled: boolean } }>(
+  const { data: selfService, refetch: refetchSelfService } = useApi<{ selfServiceCourse: { selfServiceEnabled: boolean, allowingTeacherUsername?: string } }>(
     ['selfServiceCourse', course.id],
     `/api/db/self-service-courses/${course.id}`,
     'GET'
   )
 
   const isSelfServiceEnabled = selfService?.selfServiceCourse?.selfServiceEnabled ?? false
+  const isSelfServicePaused = (
+    !selfService?.selfServiceCourse?.selfServiceEnabled &&
+    selfService?.selfServiceCourse?.allowingTeacherUsername !== null &&
+    selfService?.selfServiceCourse?.allowingTeacherUsername !== undefined
+  ) ?? false
 
   const [open, setCreateOpen] = useState(false)
   const [manageOpen, setManageOpen] = useState(false)
@@ -171,14 +176,14 @@ export function CourseCard({ course }: Props) {
               <line x1="10" y1="14" x2="21" y2="3"/>
             </svg>
           </a>
-          {(isActive || isSelfServiceEnabled) && (
+          {(isActive || isSelfServiceEnabled || isSelfServicePaused) && (
             <span className={`course-card__active-until${(pastCourseEnd || scheduledDeletion) ? ' course-card__active-until--expired' : ''}`}>
               Active until {activeUntil}
             </span>
           )}
         </div>
         <div className="course-card__actions">
-          {!isActive && !isSelfServiceEnabled ? (
+          {!isActive && !isSelfServiceEnabled && !isSelfServicePaused ? (
             <>
               <button className="btn btn--primary" onClick={() => setSelfProvisionOpen(true)}>
                 Allow self-provisioning
@@ -189,13 +194,13 @@ export function CourseCard({ course }: Props) {
             </>
           ) : (
             <>
-              {isActive && !isSelfServiceEnabled && (
+              {isActive && !isSelfServiceEnabled && !isSelfServicePaused && (
                 <button className="btn btn--manage" onClick={() => setManageOpen(true)}>
                   Manage
                 </button>
               )}
 
-              {!isActive && isSelfServiceEnabled && (
+              {!isActive && (isSelfServiceEnabled || isSelfServicePaused) && (
                 <button className="btn btn--manage" onClick={() => setManageSelfProvisionOpen(true)}>
                   Manage self-provisioning
                 </button>
@@ -243,7 +248,9 @@ export function CourseCard({ course }: Props) {
           namespaces={existingSelfProvisionedNamespaces}
           onDeleted={() => { refetchSelfService() }}
           onAddManualUsers={() => { refetchManualUsers() }}
+          onChangeSelfProvision={() => { refetchSelfService() }}
           trackedNamespaces={trackedNamespaces}
+          selfProvisionEnabled={isSelfServiceEnabled}
           manualUsers={manualUsers}
         />
       )}
