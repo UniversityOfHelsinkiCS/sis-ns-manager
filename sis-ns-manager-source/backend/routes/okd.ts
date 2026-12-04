@@ -137,6 +137,7 @@ okdRouter.post('/namespaces/self-provisioned/:id/users', requireCourseOwner, asy
   res.status(201).json({ courseId })
 })
 
+// DELETE /api/okd/namespaces/self-provisioned/:id/users — remove manual users from all self-provisioned namespaces of the given course.
 okdRouter.delete('/namespaces/self-provisioned/:id/users', requireCourseOwner, async (req, res) => {
   const user = req.user as User
   const courseId = req.params.id

@@ -16,7 +16,7 @@ import {
 
 const dbRouter = express.Router()
 
-// makes the course self-provisionable
+// POST /api/db/allow-self-provisioning/:id — makes the course self-provisionable
 dbRouter.post('/allow-self-provisioning/:id', requireCourseOwner, async (
   req: express.Request, res: express.Response
 ) => {
@@ -62,6 +62,7 @@ dbRouter.post('/allow-self-provisioning/:id', requireCourseOwner, async (
   }
 })
 
+// POST /api/db/disallow-self-provisioning/:id — disallows self-provisioning for the course
 dbRouter.post('/disallow-self-provisioning/:id', requireCourseOwner, async (
   req: express.Request, res: express.Response
 ) => {
@@ -85,6 +86,7 @@ dbRouter.post('/disallow-self-provisioning/:id', requireCourseOwner, async (
   }
 })
 
+// GET /api/db/self-service-courses/:id — get details of the self-service courses for the given course
 dbRouter.get('/self-service-courses/:id', requireCourseOwner, async (
   req: express.Request, res: express.Response
 ) => {
@@ -116,6 +118,7 @@ dbRouter.get('/self-service-courses/:id', requireCourseOwner, async (
   }
 })
 
+// GET /api/db/self-service-courses/:id/self-provisioned-namespaces — get all self-provisioned namespaces for the given course
 dbRouter.get('/self-service-courses/:id/self-provisioned-namespaces', requireCourseOwner, async (
   req: express.Request, res: express.Response
 ) => {
@@ -146,6 +149,7 @@ dbRouter.get('/self-service-courses/:id/self-provisioned-namespaces', requireCou
   }
 })
 
+// GET /api/db/self-service-courses/:id/manual-users — get all manual admin users for the given course
 dbRouter.get('/self-service-courses/:id/manual-users', requireCourseOwner, async (
   req: express.Request, res: express.Response
 ) => {
@@ -164,6 +168,7 @@ dbRouter.get('/self-service-courses/:id/manual-users', requireCourseOwner, async
   }
 })
 
+// POST /api/db/self-service-courses/:id/manual-users — add manual admin users for the given course
 dbRouter.post('/self-service-courses/:id/manual-users', requireCourseOwner, async (
   req: express.Request, res: express.Response
 ) => {
@@ -198,6 +203,7 @@ dbRouter.post('/self-service-courses/:id/manual-users', requireCourseOwner, asyn
   }
 })
 
+// DELETE /api/db/self-service-courses/:id/manual-users — remove manual admin users for the given course
 dbRouter.delete('/self-service-courses/:id/manual-users', requireCourseOwner, async (
   req: express.Request, res: express.Response
 ) => {
