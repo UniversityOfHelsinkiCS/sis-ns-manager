@@ -189,8 +189,12 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     try {
       await disallowSelfProvisioning(course.id)
       setSelfProvisionEnabled(false)
+      onClose()
+      onDeleted()
     } catch (err) {
       setError(errorMessage(err, 'Failed to remove self-provisioning'))
+    } finally {
+      onChangeSelfProvision()
       setLoading(false)
     }
   }
