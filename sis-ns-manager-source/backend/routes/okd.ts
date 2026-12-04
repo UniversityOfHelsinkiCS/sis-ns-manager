@@ -21,6 +21,7 @@ import { demoNamespaces, getDemoNamespaceUsers } from '../utils/demoData.ts'
 import requireAllowed from '../middleware/requireAllowed.ts'
 import requireNamespaceOwner from '../middleware/requireNamespaceOwner.ts'
 import requireCourseOwner from '../middleware/requireCourseOwner.ts'
+import requireCourseNamespace from '../middleware/requireCourseNamespace.ts'
 
 const okdRouter = express.Router()
 
@@ -85,7 +86,7 @@ okdRouter.get('/namespaces/self-provisioned/:id', requireCourseOwner, async (req
 })
 
 // DELETE /api/okd/namespaces/self-provisioned/:id/delete/:nsName — delete a self-provisioned namespace
-okdRouter.delete('/namespaces/self-provisioned/:id/delete/:nsName', requireCourseOwner, async (req, res) => {
+okdRouter.delete('/namespaces/self-provisioned/:id/delete/:nsName', [requireCourseOwner, requireCourseNamespace], async (req, res) => {
   const user = req.user as User
   const name = req.params.nsName
   if (typeof name !== 'string') {

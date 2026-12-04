@@ -102,6 +102,21 @@ export const getNamespaceProvisioner = async (
   }
 }
 
+// Returns the course code annotation of a namespace, or null if the namespace
+// does not exist or carries no course code.
+export const getNamespaceCourse = async (
+  name: string,
+): Promise<string | null> => {
+  const { core } = clients()
+  try {
+    const ns = await core.readNamespace({ name })
+    return ns.metadata?.annotations?.[COURSE_ANNOTATION] ?? ns.metadata?.annotations?.[SELF_PROVISION_COURSE_ANNOTATION] ?? null
+  } catch (err) {
+    if (errStatus(err) === 404) return null
+    throw err
+  }
+}
+
 // One OpenShift Group per namespace holds everyone who should have namespace
 // admin (the provisioner plus any students granted access); a single RoleBinding
 // binds that group to the `admin` ClusterRole. This replaces the previous
