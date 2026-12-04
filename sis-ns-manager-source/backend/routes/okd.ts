@@ -84,8 +84,8 @@ okdRouter.get('/namespaces/self-provisioned/:id', requireCourseOwner, async (req
   )
 })
 
-// DELETE /api/okd/namespaces/self-provisioned/:id/:nsName — delete a self-provisioned namespace
-okdRouter.delete('/namespaces/self-provisioned/:id/:nsName', requireCourseOwner, async (req, res) => {
+// DELETE /api/okd/namespaces/self-provisioned/:id/delete/:nsName — delete a self-provisioned namespace
+okdRouter.delete('/namespaces/self-provisioned/:id/delete/:nsName', requireCourseOwner, async (req, res) => {
   const user = req.user as User
   const name = req.params.nsName
   if (typeof name !== 'string') {

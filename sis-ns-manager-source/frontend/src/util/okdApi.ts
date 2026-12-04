@@ -53,7 +53,7 @@ export const deleteSelfProvisionedNamespaceUsernames = async (courseId: string, 
 }
 
 export const deleteSelfProvisionedNamespace = (courseId: string, nsName: string) =>
-  axios.delete(`/api/okd/namespaces/self-provisioned/${encodeURIComponent(courseId)}/${encodeURIComponent(nsName)}`)
+  axios.delete(`/api/okd/namespaces/self-provisioned/${encodeURIComponent(courseId)}/delete/${encodeURIComponent(nsName)}`)
 
 // Extracts a user-facing message from an axios error (the backend sends
 // { message }), falling back to a generic string.
