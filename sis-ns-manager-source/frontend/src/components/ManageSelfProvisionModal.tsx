@@ -11,6 +11,7 @@ import {
 import {
   addSelfServiceCourseManualUsers,
   deleteSelfServiceCourseManualUsers,
+  updateSelfServiceCourseManualUsers,
   pauseSelfProvisioning,
   resumeSelfProvisioning,
   disallowSelfProvisioning,
@@ -147,20 +148,26 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     setLoading(true)
     setError(null)
     try {
-      const deletedManualUsers = initialManualUsers.filter(init => !manualUsers.some(user => user.username === init))
-      const addedManualUsers = manualUsers.filter(user => !initialManualUsers.includes(user.username)).map(user => user.username)
-      await addSelfServiceCourseManualUsers(course.id, addedManualUsers)
+      const deletedManualUsers = initialManualUsers
+        .filter(init => !manualUsers.some(user => user.username === init))
+      const addedManualUsers = manualUsers
+        .filter(user => !initialManualUsers.includes(user.username))
+        .map(user => user.username)
+      await updateSelfServiceCourseManualUsers(
+        course.id,
+        addedManualUsers,
+        deletedManualUsers
+      )
       if (addedManualUsers.length > 0) {
         await addSelfProvisionedNamespaceUsernames(course.id, addedManualUsers)
       }
-      await deleteSelfServiceCourseManualUsers(course.id, deletedManualUsers)
       if (deletedManualUsers.length > 0) {
         await deleteSelfProvisionedNamespaceUsernames(course.id, deletedManualUsers)
       }
-      onAddManualUsers()
     } catch (err) {
       setError(errorMessage(err, 'Failed to update manual users'))
     } finally {
+      onAddManualUsers()
       setLoading(false)
     }
   }

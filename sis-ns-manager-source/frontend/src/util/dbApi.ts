@@ -18,6 +18,18 @@ export const allowSelfProvisioning = async (
   return data
 }
 
+export const updateSelfServiceCourseManualUsers = async (
+  courseId: string,
+  added: string[] = [],
+  removed: string[] = []
+) => {
+  const { data } = await axios.put(`/api/db/self-service-courses/${encodeURIComponent(courseId)}/manual-users`, {
+    added,
+    removed
+  })
+  return data
+}
+
 export const addSelfServiceCourseManualUsers = async (
   courseId: string,
   usernames: string[] = []

@@ -108,6 +108,43 @@ okdRouter.delete('/namespaces/self-provisioned/:id/delete/:nsName', [requireCour
   res.json({ name, endDate })
 })
 
+// PUT /api/okd/namespaces/self-provisioned/:id/users — update manual users for all self-provisioned namespaces of the given course.
+okdRouter.put('/namespaces/self-provisioned/:id/users', requireCourseOwner, async (req, res) => {
+  const user = req.user as User
+  const courseId = req.params.id
+  if (typeof courseId !== 'string') {
+    res.status(400).json({ message: 'Invalid courseId' })
+    return
+  }
+
+  const { added: addedUsernames, removed: removedUsernames } = req.body as {
+    added?: string[]
+    removed?: string[]
+  }
+  const added = Array.isArray(addedUsernames) ? addedUsernames : []
+  const removed = Array.isArray(removedUsernames) ? removedUsernames : []
+  const invalidAdded = added.filter((u) => !isValidUsername(u))
+  const invalidRemoved = removed.filter((u) => !isValidUsername(u))
+  if (invalidAdded.length > 0) {
+    res.status(400).json({ message: `Invalid username(s): ${invalidAdded.join(', ')}` })
+    return
+  }
+  if (invalidRemoved.length > 0) {
+    res.status(400).json({ message: `Invalid username(s): ${invalidRemoved.join(', ')}` })
+    return
+  }
+
+  if (isDemoUser(user)) {
+    res.status(201).json({ courseId })
+    return
+  }
+
+  const namespaces = await listNamespacesByAnnotation(SELF_PROVISION_COURSE_ANNOTATION, courseId)
+  await Promise.all(namespaces.map(ns => grantNamespaceAdmin(ns.metadata?.name as string, added)))
+  await Promise.all(namespaces.map(ns => revokeNamespaceAdmin(ns.metadata?.name as string, removed)))
+  res.status(201).json({ courseId })
+})
+
 // POST /api/okd/namespaces/self-provisioned/:id/users — add manual users to all self-provisioned namespaces of the given course.
 okdRouter.post('/namespaces/self-provisioned/:id/users', requireCourseOwner, async (req, res) => {
   const user = req.user as User

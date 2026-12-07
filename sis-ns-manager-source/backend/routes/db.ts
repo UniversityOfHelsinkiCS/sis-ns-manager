@@ -14,6 +14,7 @@ import {
   disableSelfServiceCourse,
   pauseSelfServiceCourse,
   resumeSelfServiceCourse,
+  updateSelfServiceCourseResponsibilities,
 } from '../utils/dbService.ts'
 
 const dbRouter = express.Router()
@@ -213,6 +214,49 @@ dbRouter.get('/self-service-courses/:id/manual-users', requireCourseOwner, async
     }
     const manualUsers = await getSelfServiceCourseManualUsers(courseId, demoOnly)
     res.json(manualUsers.usernames)
+  } catch (err) {
+    console.error(err)
+    res.status(500).send({ message: (err as Error).message })
+  }
+})
+
+// PUT /api/db/self-service-courses/:id/manual-users — update manual admin users for the given course
+// Combines POST and DELETE to update the manual admin users for the given course
+dbRouter.put('/self-service-courses/:id/manual-users', requireCourseOwner, async (
+  req: express.Request, res: express.Response
+) => {
+  try {
+    const courseCode = req.params.id
+    if (typeof courseCode !== 'string') {
+      console.error('Expected course code as a string')
+      res.status(400).send({ message: 'Course code was expected as a string' })
+      return
+    }
+    const { added: addedUsernames, removed: removedUsernames } = req.body as {
+      added?: string[]
+      removed?: string[]
+    }
+    const added = Array.isArray(addedUsernames) ? addedUsernames : []
+    const removed = Array.isArray(removedUsernames) ? removedUsernames : []
+    const invalidAdded = added.filter((u) => !isValidUsername(u))
+    const invalidRemoved = removed.filter((u) => !isValidUsername(u))
+    if (invalidAdded.length > 0) {
+      res.status(400).send({ message: `Invalid username(s): ${invalidAdded.join(', ')}` })
+      return
+    }
+    if (invalidRemoved.length > 0) {
+      res.status(400).send({ message: `Invalid username(s): ${invalidRemoved.join(', ')}` })
+      return
+    }
+
+    const selfServiceCourse = await getSelfServiceCourseByCourseCode(courseCode)
+    if (!selfServiceCourse) {
+      res.status(404).send({ message: 'Self-service course not found' })
+      return
+    }
+
+    await updateSelfServiceCourseResponsibilities(selfServiceCourse.id, added, removed, selfServiceCourse.demo_only)
+    res.status(200).send({ courseCode })
   } catch (err) {
     console.error(err)
     res.status(500).send({ message: (err as Error).message })

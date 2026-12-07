@@ -1,6 +1,7 @@
 import { SelfServiceCourse } from '../db/models/SelfServiceCourse.ts'
 import { SelfServiceCourseResponsibility } from '../db/models/SelfServiceCourseResponsibility.ts'
 import { TrackedNamespace } from '../db/models/TrackedNamespaces.ts'
+import { sequelize } from '../db/sequelize.ts'
 import '../db/associations.ts'
 
 const getDisabledSelfServiceCourseByCourseCode = async (
@@ -124,6 +125,38 @@ export const deleteSelfServiceCourseManualUsers = async (
     where: {
       self_service_course_id,
       responsible_person_id: usernames
+    }
+  })
+}
+
+export const updateSelfServiceCourseResponsibilities = async (
+    self_service_course_id: number,
+    added: string[],
+    removed: string[],
+    demo_only: boolean
+): Promise<void> => {
+  await sequelize.transaction(async (transaction) => {
+    if (removed.length > 0) {
+      await SelfServiceCourseResponsibility.destroy({
+        where: {
+          self_service_course_id,
+          responsible_person_id: removed
+        },
+        transaction
+      })
+    }
+    if (added.length > 0) {
+      const now = new Date()
+      await SelfServiceCourseResponsibility.bulkCreate(
+        added.map(username => ({
+          self_service_course_id,
+          responsible_person_id: username,
+          demo_only,
+          created_at: now,
+          updated_at: now
+        })),
+        { transaction }
+      )
     }
   })
 }
