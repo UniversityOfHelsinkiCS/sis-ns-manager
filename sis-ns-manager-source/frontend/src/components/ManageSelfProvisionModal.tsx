@@ -5,12 +5,9 @@ import { getActiveUntil, USERNAME_MAX, validateUsername } from '../utils'
 import {
   deleteSelfProvisionedNamespace,
   errorMessage,
-  addSelfProvisionedNamespaceUsernames,
-  deleteSelfProvisionedNamespaceUsernames,
+  updateSelfProvisionedNamespaceUsernames,
 } from '../util/okdApi'
 import {
-  addSelfServiceCourseManualUsers,
-  deleteSelfServiceCourseManualUsers,
   updateSelfServiceCourseManualUsers,
   pauseSelfProvisioning,
   resumeSelfProvisioning,
@@ -158,12 +155,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
         addedManualUsers,
         deletedManualUsers
       )
-      if (addedManualUsers.length > 0) {
-        await addSelfProvisionedNamespaceUsernames(course.id, addedManualUsers)
-      }
-      if (deletedManualUsers.length > 0) {
-        await deleteSelfProvisionedNamespaceUsernames(course.id, deletedManualUsers)
-      }
+      await updateSelfProvisionedNamespaceUsernames(course.id, addedManualUsers, deletedManualUsers)
     } catch (err) {
       setError(errorMessage(err, 'Failed to update manual users'))
     } finally {

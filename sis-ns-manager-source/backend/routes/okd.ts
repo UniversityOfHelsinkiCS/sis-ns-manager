@@ -140,8 +140,20 @@ okdRouter.put('/namespaces/self-provisioned/:id/users', requireCourseOwner, asyn
   }
 
   const namespaces = await listNamespacesByAnnotation(SELF_PROVISION_COURSE_ANNOTATION, courseId)
-  await Promise.all(namespaces.map(ns => grantNamespaceAdmin(ns.metadata?.name as string, added)))
-  await Promise.all(namespaces.map(ns => revokeNamespaceAdmin(ns.metadata?.name as string, removed)))
+  if (namespaces.length === 0) {
+    res.status(404).json({ message: 'No self-provisioned namespaces found for this course' })
+    return
+  }
+  if (added.length === 0 && removed.length === 0) {
+    res.status(400).json({ message: 'No users to add or remove' })
+    return
+  }
+  if (added.length > 0) {
+    await Promise.all(namespaces.map(ns => grantNamespaceAdmin(ns.metadata?.name as string, added)))
+  }
+  if (removed.length > 0) {
+    await Promise.all(namespaces.map(ns => revokeNamespaceAdmin(ns.metadata?.name as string, removed)))
+  }
   res.status(201).json({ courseId })
 })
 
