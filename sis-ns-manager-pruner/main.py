@@ -7,9 +7,12 @@ from kubernetes import client, config
 SELF_PROVISIONED_LABEL = "self-provisioned"
 REQUESTER_ANNOTATION = "openshift.io/requester"
 REQUESTER = "system:serviceaccount:sis-ns-manager-prod:manager"
+STUDENT_REQUESTER = "system:serviceaccount:sis-ns-manager-student-prod:manager"
 # Must match backend/utils/okdClient.ts
 PROVISIONER_ANNOTATION = "sis-ns-manager/provisioner"
 END_DATE_ANNOTATION = "sis-ns-manager/endDate"
+STUDENT_PROVISIONER_ANNOTATION = "sis-ns-manager-student/provisioner"
+STUDENT_END_DATE_ANNOTATION = "sis-ns-manager-student/endDate"
 
 # Cluster-infrastructure namespaces that must never be pruned, regardless of
 # what labels or annotations they carry. This is a hard denylist that overrides
@@ -50,8 +53,12 @@ def is_managed(ns) -> bool:
     annotations = ns.metadata.annotations or {}
     return (
         labels.get(SELF_PROVISIONED_LABEL) == "true"
-        and annotations.get(REQUESTER_ANNOTATION) == REQUESTER
-        and PROVISIONER_ANNOTATION in annotations
+        and (
+            (annotations.get(REQUESTER_ANNOTATION) == REQUESTER
+             and PROVISIONER_ANNOTATION in annotations)
+            or (annotations.get(REQUESTER_ANNOTATION) == STUDENT_REQUESTER
+                and STUDENT_PROVISIONER_ANNOTATION in annotations)
+        )
     )
 
 
@@ -74,13 +81,15 @@ def main() -> None:
             continue
         end_date_str = (ns.metadata.annotations or {}).get(END_DATE_ANNOTATION)
         if not end_date_str:
-            print(f"{name}: missing {END_DATE_ANNOTATION} annotation, skipping")
+            end_date_str = (ns.metadata.annotations or {}).get(STUDENT_END_DATE_ANNOTATION)
+        if not end_date_str:
+            print(f"{name}: missing {END_DATE_ANNOTATION} or {STUDENT_END_DATE_ANNOTATION} annotation, skipping")
             continue
 
         try:
             end_date = date.fromisoformat(end_date_str)
         except ValueError:
-            print(f"{name}: invalid {END_DATE_ANNOTATION} value {end_date_str!r}, skipping")
+            print(f"{name}: invalid {END_DATE_ANNOTATION} or {STUDENT_END_DATE_ANNOTATION} value {end_date_str!r}, skipping")
             failures += 1
             continue
 
