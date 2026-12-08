@@ -399,7 +399,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
         <button className="btn btn--secondary" onClick={onClose}>
           {canDelete ? 'Cancel' : 'Close'}
         </button>
-        <button className="btn btn--secondary" onClick={handleToggleSelfProvision}>
+        <button className="btn btn--secondary" onClick={handleToggleSelfProvision} disabled={loading}>
           {selfProvisionEnabled ? 'Pause ' : 'Resume '}
           Self-Provisioning
         </button>
