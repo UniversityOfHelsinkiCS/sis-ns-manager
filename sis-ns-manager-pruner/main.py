@@ -79,17 +79,22 @@ def main() -> None:
         if is_protected(name):
             print(f"{name}: protected system namespace, skipping")
             continue
-        end_date_str = (ns.metadata.annotations or {}).get(END_DATE_ANNOTATION)
+        if ns.metadata.annotations.get(REQUESTER_ANNOTATION) == REQUESTER:
+            end_date_annotation = END_DATE_ANNOTATION
+        elif ns.metadata.annotations.get(REQUESTER_ANNOTATION) == STUDENT_REQUESTER:
+            end_date_annotation = STUDENT_END_DATE_ANNOTATION
+        else:
+            print(f"{name}: unknown requester, skipping")
+            continue
+        end_date_str = (ns.metadata.annotations or {}).get(end_date_annotation)
         if not end_date_str:
-            end_date_str = (ns.metadata.annotations or {}).get(STUDENT_END_DATE_ANNOTATION)
-        if not end_date_str:
-            print(f"{name}: missing {END_DATE_ANNOTATION} or {STUDENT_END_DATE_ANNOTATION} annotation, skipping")
+            print(f"{name}: missing {end_date_annotation} annotation, skipping")
             continue
 
         try:
             end_date = date.fromisoformat(end_date_str)
         except ValueError:
-            print(f"{name}: invalid {END_DATE_ANNOTATION} or {STUDENT_END_DATE_ANNOTATION} value {end_date_str!r}, skipping")
+            print(f"{name}: invalid {end_date_annotation} value {end_date_str!r}, skipping")
             failures += 1
             continue
 
