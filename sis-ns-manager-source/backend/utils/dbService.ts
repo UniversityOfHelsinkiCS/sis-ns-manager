@@ -4,40 +4,6 @@ import { TrackedNamespace } from '../db/models/TrackedNamespaces.ts'
 import { sequelize } from '../db/sequelize.ts'
 import '../db/associations.ts'
 
-const getDisabledSelfServiceCourseByCourseCode = async (
-    course_unit_realisation_code: string
-): Promise<SelfServiceCourse|null> => {
-  return await SelfServiceCourse.findOne({
-    where: {
-      course_unit_realisation_code: course_unit_realisation_code,
-      self_service_enabled: false
-    }
-  })
-}
-
-const enableSelfServiceCourse = async (
-    self_service_course_id: number,
-    start_date: string,
-    end_date: string,
-    allowing_teacher_username: string,
-    demo_only: boolean,
-    ns_prefix: string
-): Promise<void> => {
-  const now = new Date()
-  await SelfServiceCourse.update(
-    {
-      self_service_enabled: true,
-      start_date,
-      end_date,
-      allowing_teacher_username,
-      demo_only,
-      ns_prefix,
-      updated_at: now
-    },
-    { where: { id: self_service_course_id } }
-  )
-}
-
 export const createSelfServiceCourse = async (
     course_unit_realisation_code: string,
     source_course_name: string,
@@ -46,30 +12,64 @@ export const createSelfServiceCourse = async (
     self_service_enabled: boolean,
     allowing_teacher_username: string,
     demo_only: boolean,
-    ns_prefix: string
+    ns_prefix: string,
+    usernames: string[]
 ): Promise<number> => {
-  const now = new Date()
-  const existingCourse = await getDisabledSelfServiceCourseByCourseCode(course_unit_realisation_code)
-  if (existingCourse) {
-    if (typeof allowing_teacher_username !== 'string' || allowing_teacher_username.length === 0) {
-      throw new Error('Cannot re-enable self-service course without allowing teacher username')
+  return sequelize.transaction(async transaction => {
+    const now = new Date()
+    const existingCourse = await SelfServiceCourse.findOne({
+      where: {
+        course_unit_realisation_code,
+        self_service_enabled: false
+      },
+      transaction,
+      lock: transaction.LOCK.UPDATE,
+    })
+
+    let course: SelfServiceCourse
+
+    if (existingCourse) {
+      if (existingCourse.self_service_enabled || existingCourse.allowing_teacher_username !== null) {
+        throw new Error('Self-provisioning is already enabled or paused')
+      }
+      course = existingCourse
+      await course.update({
+        self_service_enabled: true,
+        start_date,
+        end_date,
+        allowing_teacher_username,
+        demo_only,
+        ns_prefix,
+        updated_at: now
+      }, { transaction })
+    } else {
+      course = await SelfServiceCourse.create({
+      course_unit_realisation_code,
+      source_course_name,
+      start_date,
+      end_date,
+      self_service_enabled,
+      allowing_teacher_username,
+      demo_only,
+      ns_prefix,
+      created_at: now,
+      updated_at: now
+      }, { transaction })
     }
-    await enableSelfServiceCourse(existingCourse.id, start_date, end_date, allowing_teacher_username, demo_only, ns_prefix)
-    return existingCourse.id
-  }
-  const self_service_course = await SelfServiceCourse.create({
-    course_unit_realisation_code,
-    source_course_name,
-    start_date,
-    end_date,
-    self_service_enabled,
-    allowing_teacher_username,
-    demo_only,
-    ns_prefix,
-    created_at: now,
-    updated_at: now
+
+    await SelfServiceCourseResponsibility.bulkCreate(
+      [...new Set([...usernames, allowing_teacher_username])].map(username => ({
+        self_service_course_id: course.id,
+        responsible_person_id: username,
+        demo_only,
+        created_at: now,
+        updated_at: now
+      })),
+      { transaction }
+    )
+
+    return course.id
   })
-  return self_service_course.id
 }
 
 export const disableSelfServiceCourse = async (

@@ -9,7 +9,6 @@ import {
   getSelfServiceCourseByCourseCode,
   getTrackedSelfProvisionedNamespaces,
   getSelfServiceCourseManualUsers,
-  createSelfServiceCourseResponsibilities,
   disableSelfServiceCourse,
   pauseSelfServiceCourse,
   resumeSelfServiceCourse,
@@ -39,21 +38,20 @@ dbRouter.post('/self-service-courses/:id/allow', requireCourseOwner, async (
     }
     const courseEndDate = new Date(endDate as string)
     courseEndDate.setDate(courseEndDate.getDate() + 60)
-    let selfServiceCourseId: number
     try {
-      selfServiceCourseId = await createSelfServiceCourse(
-        courseId, courseName, startDate, courseEndDate.toISOString(), true, user.username, demoOnly, nsPrefix
+      await createSelfServiceCourse(
+        courseId,
+        courseName,
+        startDate,
+        courseEndDate.toISOString(),
+        true,
+        user.username,
+        demoOnly,
+        nsPrefix,
+        usernames
       )
-    } catch (err) {
-      console.error(err)
-      res.status(500).send({ message: (err as Error).message })
-      return
-    }
-    try {
-      await createSelfServiceCourseResponsibilities(selfServiceCourseId, [...usernames, user.username], demoOnly)
       res.status(201).send({ nsPrefix, endDate })
     } catch (err) {
-      await deleteSelfServiceCourse(selfServiceCourseId)
       console.error(err)
       res.status(500).send({ message: (err as Error).message })
       return
