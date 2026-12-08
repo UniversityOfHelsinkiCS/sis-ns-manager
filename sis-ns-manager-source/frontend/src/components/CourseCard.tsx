@@ -29,7 +29,7 @@ export function CourseCard({ course }: Props) {
     .sort((a, b) => a.created.localeCompare(b.created))
   
   // Namespaces that are self-provisioned by students for this course.
-  const { data: selfProvisionedNamespacesData } = useApi<NamespaceSummary[]>(
+  const { data: selfProvisionedNamespacesData, refetch: refetchSelfProvisionedNamespaces } = useApi<NamespaceSummary[]>(
     ['selfProvisionedNamespaces', course.id],
     `/api/okd/namespaces/self-provisioned/${course.id}`,
     'GET'
@@ -246,7 +246,7 @@ export function CourseCard({ course }: Props) {
           course={course}
           onClose={() => setManageSelfProvisionOpen(false)}
           namespaces={existingSelfProvisionedNamespaces}
-          onDeleted={() => { refetch() }}
+          onDeleted={() => { refetchSelfProvisionedNamespaces() }}
           onAddManualUsers={() => { refetchManualUsers() }}
           onChangeSelfProvision={() => { refetchSelfService() }}
           trackedNamespaces={trackedNamespaces}

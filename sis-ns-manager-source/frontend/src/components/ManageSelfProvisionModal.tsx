@@ -83,12 +83,12 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
           setScheduled(prev => new Set(prev).add(ns.name))
         })
       }))
-      onDeleted()
     } catch (err) {
       setError(errorMessage(err, 'Failed to delete namespaces'))
     } finally {
       setConfirmation('')
       setLoading(false)
+      onDeleted()
     }
   }
 
@@ -108,11 +108,11 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
       await deleteSelfProvisionedNamespace(course.id, name)
       setScheduled(prev => new Set(prev).add(name))
       cancelRowConfirm()
-      onDeleted()
     } catch (err) {
       setError(errorMessage(err, 'Failed to delete namespace'))
     } finally {
       setLoading(false)
+      onDeleted()
     }
   }
 
@@ -189,12 +189,12 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
       await disallowSelfProvisioning(course.id)
       setSelfProvisionEnabled(false)
       onClose()
-      onDeleted()
     } catch (err) {
       setError(errorMessage(err, 'Failed to remove self-provisioning'))
     } finally {
-      onChangeSelfProvision()
       setLoading(false)
+      onChangeSelfProvision()
+      onDeleted()
     }
   }
 
