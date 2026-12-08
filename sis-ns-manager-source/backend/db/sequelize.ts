@@ -1,5 +1,5 @@
 import { Sequelize } from "sequelize";
-import { COURSES_DB_URL, inLocal } from "../utils/config";
+import { COURSES_DB_URL, inLocal } from "../utils/config.ts";
 
 if (!COURSES_DB_URL) {
   throw new Error("COURSES_DB_URL is not defined");
