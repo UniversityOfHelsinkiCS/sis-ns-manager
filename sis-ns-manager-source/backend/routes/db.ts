@@ -235,10 +235,14 @@ dbRouter.put('/self-service-courses/:id/manual-users', requireCourseOwner, async
       added?: string[]
       removed?: string[]
     }
-    const added = Array.isArray(addedUsernames) ? addedUsernames : []
-    const removed = Array.isArray(removedUsernames) ? removedUsernames : []
-    const invalidAdded = added.filter((u) => !isValidUsername(u))
-    const invalidRemoved = removed.filter((u) => !isValidUsername(u))
+
+    if (!Array.isArray(addedUsernames) || !Array.isArray(removedUsernames)) {
+      res.status(400).send({ message: 'Expected added or removed to be an array' })
+      return
+    }
+
+    const invalidAdded = addedUsernames.filter((u) => !isValidUsername(u))
+    const invalidRemoved = removedUsernames.filter((u) => !isValidUsername(u))
     if (invalidAdded.length > 0) {
       res.status(400).send({ message: `Invalid username(s): ${invalidAdded.join(', ')}` })
       return
@@ -249,18 +253,18 @@ dbRouter.put('/self-service-courses/:id/manual-users', requireCourseOwner, async
     }
 
     // Remove duplicates
-    const addedSet = new Set(added)
-    const removedSet = new Set(removed)
-    added.length = 0
-    removed.length = 0
+    const addedSet = new Set(addedUsernames)
+    const removedSet = new Set(removedUsernames)
+    addedUsernames.length = 0
+    removedUsernames.length = 0
     for (const u of addedSet) {
       if (!removedSet.has(u)) {
-        added.push(u)
+        addedUsernames.push(u)
       }
     }
     for (const u of removedSet) {
       if (!addedSet.has(u)) {
-        removed.push(u)
+        removedUsernames.push(u)
       }
     }
 
@@ -270,12 +274,12 @@ dbRouter.put('/self-service-courses/:id/manual-users', requireCourseOwner, async
       return
     }
     // Make sure the allowing teacher is not removed
-    if (selfServiceCourse.allowing_teacher_username && removed.includes(selfServiceCourse.allowing_teacher_username)) {
+    if (selfServiceCourse.allowing_teacher_username && removedUsernames.includes(selfServiceCourse.allowing_teacher_username)) {
       res.status(400).send({ message: 'Cannot remove the allowing teacher' })
       return
     }
 
-    await updateSelfServiceCourseResponsibilities(selfServiceCourse.id, added, removed, selfServiceCourse.demo_only)
+    await updateSelfServiceCourseResponsibilities(selfServiceCourse.id, addedUsernames, removedUsernames, selfServiceCourse.demo_only)
     res.status(200).send({ courseCode })
   } catch (err) {
     console.error(err)
