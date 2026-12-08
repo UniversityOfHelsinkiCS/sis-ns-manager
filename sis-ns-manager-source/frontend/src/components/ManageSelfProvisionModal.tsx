@@ -60,7 +60,6 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
   const [scheduled, setScheduled] = useState<Set<string>>(
     () => new Set(namespaces.filter(isScheduled).map(ns => ns.name)),
   )
-  console.log(namespaces)
 
   // Namespaces not yet scheduled for deletion — the only ones the bulk delete
   // can act on. When none are left there is nothing to confirm.
