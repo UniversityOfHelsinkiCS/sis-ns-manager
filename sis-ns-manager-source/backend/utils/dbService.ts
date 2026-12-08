@@ -20,17 +20,20 @@ const enableSelfServiceCourse = async (
     start_date: string,
     end_date: string,
     allowing_teacher_username: string,
-    demo_only: boolean
+    demo_only: boolean,
+    ns_prefix: string
 ): Promise<void> => {
   const now = new Date()
-  await SelfServiceCourse.update({
-    self_service_enabled: true,
-    start_date,
-    end_date,
-    allowing_teacher_username,
-    demo_only,
-    updated_at: now
-  },
+  await SelfServiceCourse.update(
+    {
+      self_service_enabled: true,
+      start_date,
+      end_date,
+      allowing_teacher_username,
+      demo_only,
+      ns_prefix,
+      updated_at: now
+    },
     { where: { id: self_service_course_id } }
   )
 }
@@ -51,7 +54,7 @@ export const createSelfServiceCourse = async (
     if (typeof allowing_teacher_username !== 'string' || allowing_teacher_username.length === 0) {
       throw new Error('Cannot re-enable self-service course without allowing teacher username')
     }
-    await enableSelfServiceCourse(existingCourse.id, start_date, end_date, allowing_teacher_username, demo_only)
+    await enableSelfServiceCourse(existingCourse.id, start_date, end_date, allowing_teacher_username, demo_only, ns_prefix)
     return existingCourse.id
   }
   const self_service_course = await SelfServiceCourse.create({
