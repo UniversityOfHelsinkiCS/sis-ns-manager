@@ -36,12 +36,11 @@ export const getNamespaceUsers = async (name: string): Promise<string[]> => {
 export const deleteNamespace = (name: string) =>
   axios.delete(`/api/okd/namespaces/${encodeURIComponent(name)}`)
 
-export const updateSelfProvisionedNamespaceUsernames = async (courseId: string, added: string[], removed: string[]): Promise<string[]> => {
-  const { data } = await axios.put<{ namespace: string; users: string[] }>(
+export const updateSelfProvisionedNamespaceUsernames = async (courseId: string, added: string[], removed: string[]): Promise<void> => {
+  await axios.put(
     `/api/okd/namespaces/self-provisioned/${encodeURIComponent(courseId)}/users`,
     { added, removed },
   )
-  return data.users
 }
 
 export const addSelfProvisionedNamespaceUsernames = async (courseId: string, usernames: string[]): Promise<string[]> => {
