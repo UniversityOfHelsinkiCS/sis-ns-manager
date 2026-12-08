@@ -141,7 +141,7 @@ okdRouter.put('/namespaces/self-provisioned/:id/users', requireCourseOwner, asyn
 
   const namespaces = await listNamespacesByAnnotation(SELF_PROVISION_COURSE_ANNOTATION, courseId)
   if (namespaces.length === 0) {
-    res.status(404).json({ message: 'No self-provisioned namespaces found for this course' })
+    res.status(200).json({ courseId })
     return
   }
   if (added.length === 0 && removed.length === 0) {
