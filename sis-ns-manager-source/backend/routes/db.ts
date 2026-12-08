@@ -10,7 +10,6 @@ import {
   getTrackedSelfProvisionedNamespaces,
   getSelfServiceCourseManualUsers,
   createSelfServiceCourseResponsibilities,
-  deleteSelfServiceCourseManualUsers,
   disableSelfServiceCourse,
   pauseSelfServiceCourse,
   resumeSelfServiceCourse,
@@ -256,76 +255,6 @@ dbRouter.put('/self-service-courses/:id/manual-users', requireCourseOwner, async
     }
 
     await updateSelfServiceCourseResponsibilities(selfServiceCourse.id, added, removed, selfServiceCourse.demo_only)
-    res.status(200).send({ courseCode })
-  } catch (err) {
-    console.error(err)
-    res.status(500).send({ message: (err as Error).message })
-  }
-})
-
-// POST /api/db/self-service-courses/:id/manual-users — add manual admin users for the given course
-dbRouter.post('/self-service-courses/:id/manual-users', requireCourseOwner, async (
-  req: express.Request, res: express.Response
-) => {
-  try {
-    const courseCode = req.params.id
-    if (typeof courseCode !== 'string') {
-      console.error('Expected course code as a string')
-      res.status(400).send({ message: 'Course code was expected as a string' })
-      return
-    }
-    const { usernames: manualUsernames } = req.body as {
-      usernames?: string[]
-    }
-    const extraUsernames = Array.isArray(manualUsernames) ? manualUsernames : []
-    const invalid = extraUsernames.filter((u) => !isValidUsername(u))
-    if (invalid.length > 0) {
-      res.status(400).send({ message: `Invalid username(s): ${invalid.join(', ')}` })
-      return
-    }
-
-    const selfServiceCourse = await getSelfServiceCourseByCourseCode(courseCode)
-    if (!selfServiceCourse) {
-      res.status(404).send({ message: 'Self-service course not found' })
-      return
-    }
-
-    await createSelfServiceCourseResponsibilities(selfServiceCourse.id, extraUsernames, selfServiceCourse.demo_only)
-    res.status(201).send({ courseCode })
-  } catch (err) {
-    console.error(err)
-    res.status(500).send({ message: (err as Error).message })
-  }
-})
-
-// DELETE /api/db/self-service-courses/:id/manual-users — remove manual admin users for the given course
-dbRouter.delete('/self-service-courses/:id/manual-users', requireCourseOwner, async (
-  req: express.Request, res: express.Response
-) => {
-  try {
-    const courseCode = req.params.id
-    if (typeof courseCode !== 'string') {
-      console.error('Expected course code as a string')
-      res.status(400).send({ message: 'Course code was expected as a string' })
-      return
-    }
-    const { usernames: manualUsernames } = req.body as {
-      usernames?: string[]
-    }
-    const extraUsernames = Array.isArray(manualUsernames) ? manualUsernames : []
-    const invalid = extraUsernames.filter((u) => !isValidUsername(u))
-    if (invalid.length > 0) {
-      res.status(400).send({ message: `Invalid username(s): ${invalid.join(', ')}` })
-      return
-    }
-
-    const selfServiceCourse = await getSelfServiceCourseByCourseCode(courseCode)
-    if (!selfServiceCourse) {
-      res.status(404).send({ message: 'Self-service course not found' })
-      return
-    }
-
-    await deleteSelfServiceCourseManualUsers(selfServiceCourse.id, extraUsernames)
     res.status(200).send({ courseCode })
   } catch (err) {
     console.error(err)
