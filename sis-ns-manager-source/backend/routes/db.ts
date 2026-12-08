@@ -248,9 +248,30 @@ dbRouter.put('/self-service-courses/:id/manual-users', requireCourseOwner, async
       return
     }
 
+    // Remove duplicates
+    const addedSet = new Set(added)
+    const removedSet = new Set(removed)
+    added.length = 0
+    removed.length = 0
+    for (const u of addedSet) {
+      if (!removedSet.has(u)) {
+        added.push(u)
+      }
+    }
+    for (const u of removedSet) {
+      if (!addedSet.has(u)) {
+        removed.push(u)
+      }
+    }
+
     const selfServiceCourse = await getSelfServiceCourseByCourseCode(courseCode)
     if (!selfServiceCourse) {
       res.status(404).send({ message: 'Self-service course not found' })
+      return
+    }
+    // Make sure the allowing teacher is not removed
+    if (selfServiceCourse.allowing_teacher_username && removed.includes(selfServiceCourse.allowing_teacher_username)) {
+      res.status(400).send({ message: 'Cannot remove the allowing teacher' })
       return
     }
 
