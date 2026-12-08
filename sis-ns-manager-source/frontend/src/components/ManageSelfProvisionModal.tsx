@@ -25,7 +25,7 @@ interface Props {
   selfProvisionEnabled: boolean
   onClose: () => void
   onDeleted: () => void
-  onAddManualUsers: () => void
+  onChangeManualUsers: () => void
   onChangeSelfProvision: () => void
 }
 
@@ -33,7 +33,7 @@ interface ManualUser {
   username: string
 }
 
-export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces, manualUsers: initialManualUsers, selfProvisionEnabled: initialSelfProvisionEnabled, onClose, onDeleted, onAddManualUsers, onChangeSelfProvision }: Props) {
+export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces, manualUsers: initialManualUsers, selfProvisionEnabled: initialSelfProvisionEnabled, onClose, onDeleted, onChangeManualUsers, onChangeSelfProvision }: Props) {
   const [confirmation, setConfirmation] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -159,7 +159,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     } catch (err) {
       setError(errorMessage(err, 'Failed to update manual users'))
     } finally {
-      onAddManualUsers()
+      onChangeManualUsers()
       setLoading(false)
     }
   }
@@ -195,6 +195,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
       setLoading(false)
       onChangeSelfProvision()
       onDeleted()
+      onChangeManualUsers()
     }
   }
 
