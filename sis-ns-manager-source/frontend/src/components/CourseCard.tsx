@@ -87,7 +87,7 @@ export function CourseCard({ course }: Props) {
   // instead, so "Active until" reflects the imminent removal.
   const scheduledDeletion = existingNamespaces
     .map((ns) => ns.activeUntil)
-    .filter((d): d is string => Boolean(d) && new Date(d) < activeUntilDate)
+    .filter((d): d is string => d !== undefined && Boolean(d) && new Date(d) < activeUntilDate)
     .sort()[0]
   const activeUntil = formatDate(scheduledDeletion ?? activeUntilDate)
 
