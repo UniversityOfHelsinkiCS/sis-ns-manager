@@ -2,6 +2,7 @@ import { SelfServiceCourse } from '../db/models/SelfServiceCourse.ts'
 import { SelfServiceCourseResponsibility } from '../db/models/SelfServiceCourseResponsibility.ts'
 import { TrackedNamespace } from '../db/models/TrackedNamespaces.ts'
 import { sequelize } from '../db/sequelize.ts'
+import { CLUSTER_NAME } from './config.ts'
 import '../db/associations.ts'
 
 export const createSelfServiceCourse = async (
@@ -20,7 +21,8 @@ export const createSelfServiceCourse = async (
     const existingCourse = await SelfServiceCourse.findOne({
       where: {
         course_unit_realisation_code,
-        self_service_enabled: false
+        self_service_enabled: false,
+        cluster: CLUSTER_NAME
       },
       transaction,
       lock: transaction.LOCK.UPDATE,
@@ -49,6 +51,7 @@ export const createSelfServiceCourse = async (
       start_date,
       end_date,
       self_service_enabled,
+      cluster: CLUSTER_NAME,
       allowing_teacher_username,
       demo_only,
       ns_prefix,
@@ -62,6 +65,7 @@ export const createSelfServiceCourse = async (
         self_service_course_id: course.id,
         responsible_person_id: username,
         demo_only,
+        cluster: CLUSTER_NAME,
         created_at: now,
         updated_at: now
       })),
@@ -143,6 +147,7 @@ export const updateSelfServiceCourseResponsibilities = async (
           self_service_course_id,
           responsible_person_id: username,
           demo_only,
+          cluster: CLUSTER_NAME,
           created_at: now,
           updated_at: now
         })),
@@ -156,7 +161,7 @@ export const getSelfServiceCourseByCourseCode = async (
     course_code: string
 ): Promise<SelfServiceCourse|null> => {
   return await SelfServiceCourse.findOne({
-    where: { course_unit_realisation_code: course_code }
+    where: { course_unit_realisation_code: course_code, cluster: CLUSTER_NAME }
   })
 }
 
@@ -170,7 +175,8 @@ export const getTrackedSelfProvisionedNamespaces = async (
       as: 'selfServiceCourse',
       where: {
         course_unit_realisation_code: self_service_course_code,
-        demo_only
+        demo_only,
+        cluster: CLUSTER_NAME
       }
     }]
   })
@@ -184,7 +190,8 @@ export const getSelfServiceCourseManualUsers = async (
   const course = await SelfServiceCourse.findOne({
     where: {
       course_unit_realisation_code: self_service_course_code,
-      demo_only: demo_only
+      demo_only: demo_only,
+      cluster: CLUSTER_NAME
      },
     include: [{
       model: SelfServiceCourseResponsibility,
@@ -214,6 +221,7 @@ export const createSelfServiceCourseResponsibilities = async (
       self_service_course_id,
       responsible_person_id: responsibility,
       demo_only,
+      cluster: CLUSTER_NAME,
       created_at: now,
       updated_at: now
     }))

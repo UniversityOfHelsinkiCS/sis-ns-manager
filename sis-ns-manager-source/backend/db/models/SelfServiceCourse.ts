@@ -17,6 +17,7 @@ export class SelfServiceCourse extends Model {
   declare ns_prefix: string
   declare responsibilities: SelfServiceCourseResponsibility[]
   declare trackedNamespaces: TrackedNamespace[]
+  declare cluster: string
   declare created_at: Date
   declare updated_at: Date
 }
@@ -50,7 +51,7 @@ SelfServiceCourse.init(
       defaultValue: false,
     },
     allowing_teacher_username: {
-      type: DataTypes.STRING,
+      type: DataTypes.TEXT,
       allowNull: true,
     },
     demo_only: {
@@ -59,7 +60,11 @@ SelfServiceCourse.init(
       defaultValue: false,
     },
     ns_prefix: {
-      type: DataTypes.STRING,
+      type: DataTypes.TEXT,
+      allowNull: false,
+    },
+    cluster: {
+      type: DataTypes.TEXT,
       allowNull: false,
     },
     created_at: {

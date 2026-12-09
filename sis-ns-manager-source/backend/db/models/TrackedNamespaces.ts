@@ -11,6 +11,7 @@ export class TrackedNamespace extends Model {
   declare provisioner_username: string
   declare namespace_name: string
   declare database_requested: boolean
+  declare cluster: string
   declare demo_only: boolean
   declare selfServiceCourse?: SelfServiceCourse
   declare created_at: Date
@@ -27,12 +28,6 @@ TrackedNamespace.init(
     self_service_course_id: {
       type: DataTypes.INTEGER,
       allowNull: false,
-      references: {
-        model: 'self_service_courses',
-        key: 'id',
-      },
-      onUpdate: 'CASCADE',
-      onDelete: 'CASCADE',
     },
     provisioner_user_id: {
       type: DataTypes.TEXT,
@@ -55,6 +50,10 @@ TrackedNamespace.init(
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: false,
+    },
+    cluster: {
+      type: DataTypes.TEXT,
+      allowNull: false,
     },
     created_at: {
       type: DataTypes.DATE,

@@ -8,6 +8,7 @@ export class SelfServiceCourseResponsibility extends Model {
   declare self_service_course_id: number
   declare responsible_person_id: string
   declare demo_only: boolean
+  declare cluster: string
   declare created_at: Date
   declare updated_at: Date
 }
@@ -22,12 +23,6 @@ SelfServiceCourseResponsibility.init(
     self_service_course_id: {
       type: DataTypes.INTEGER,
       allowNull: false,
-      references: {
-        model: 'self_service_courses',
-        key: 'id',
-      },
-      onUpdate: 'CASCADE',
-      onDelete: 'CASCADE',
     },
     responsible_person_id: {
       type: DataTypes.TEXT,
@@ -37,6 +32,10 @@ SelfServiceCourseResponsibility.init(
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: false,
+    },
+    cluster: {
+      type: DataTypes.TEXT,
+      allowNull: false,
     },
     created_at: {
       type: DataTypes.DATE,
