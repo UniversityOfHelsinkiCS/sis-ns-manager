@@ -256,7 +256,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
                 <tbody>
                   {namespaces.map(ns => (
                     <Fragment key={ns.name}>
-                      <tr className={scheduled.has(ns.name) ? 'ns-table__row--scheduled' : undefined}>
+                      <tr className={scheduledNamespaces.has(ns.name) ? 'ns-table__row--scheduled' : undefined}>
                         <td><code className="ns-table__name">{ns.name}</code></td>
                         <td>{ns.provisioner}</td>
                         <td>
@@ -267,7 +267,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
                         </td>
                         <td>{formatDate(ns.created)}</td>
                         <td className="ns-table__actions">
-                          {scheduled.has(ns.name) ? (
+                          {scheduledNamespaces.has(ns.name) ? (
                             <span className="ns-table__scheduled">Scheduled</span>
                           ) : (
                               <button
