@@ -11,16 +11,45 @@ import './CourseCard.css'
 
 interface Props {
   course: CourseUnitRealisation
+  accountError: Error | null
+  onRetryAccount: () => void
 }
 
-export function CourseCard({ course }: Props) {
+type SelfServiceResponse = {
+  selfServiceCourse: {
+    selfServiceEnabled: boolean
+    allowingTeacherUsername?: string | null
+  } | null
+}
+
+function isSelfServiceResponse(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || !('selfServiceCourse' in value)) {
+    return false
+  }
+  const course = value.selfServiceCourse
+  if (course === null) return true
+  if (typeof course !== 'object') return false
+
+  return (
+    'selfServiceEnabled' in course &&
+    typeof course.selfServiceEnabled === 'boolean' &&
+    'allowingTeacherUsername' in course &&
+    (typeof course.allowingTeacherUsername === 'string' ||
+      course.allowingTeacherUsername === null)
+  )
+}
+
+export function CourseCard({ course, accountError, onRetryAccount }: Props) {
   const nsName = courseNsName(course)
 
-  const { data, refetch } = useApi<NamespaceSummary[]>(
+  const namespaceQuery = useApi<NamespaceSummary[]>(
     'namespaces',
     '/api/okd/namespaces',
     'GET',
+    undefined,
+    { validate: Array.isArray }
   )
+  const { data, refetch } = namespaceQuery
   const all = Array.isArray(data) ? data : []
 
   // Namespaces belonging to this course, identified by the course annotation.
@@ -29,26 +58,35 @@ export function CourseCard({ course }: Props) {
     .sort((a, b) => a.created.localeCompare(b.created))
   
   // Namespaces that are self-provisioned by students for this course.
-  const { data: selfProvisionedNamespacesData, refetch: refetchSelfProvisionedNamespaces } = useApi<NamespaceSummary[]>(
+  const selfProvisionedNamespaceQuery = useApi<NamespaceSummary[]>(
     ['selfProvisionedNamespaces', course.id],
     `/api/okd/namespaces/self-provisioned/${course.id}`,
-    'GET'
+    'GET',
+    undefined,
+    { validate: Array.isArray }
   )
+  const { data: selfProvisionedNamespacesData, refetch: refetchSelfProvisionedNamespaces } = selfProvisionedNamespaceQuery
   const selfProvisionedNamespaces = Array.isArray(selfProvisionedNamespacesData) ? selfProvisionedNamespacesData : []
 
-  const { data: trackedNamespacesData } = useApi<TrackedNamespace[]>(
+  const trackedNamespaceQuery = useApi<TrackedNamespace[]>(
     ['trackedNamespaces', course.id],
     `/api/db/self-service-courses/${course.id}/self-provisioned-namespaces`,
-    'GET'
+    'GET',
+    undefined,
+    { validate: Array.isArray }
   )
+  const { data: trackedNamespacesData } = trackedNamespaceQuery
   const trackedNamespaces = Array.isArray(trackedNamespacesData) ? trackedNamespacesData : []
 
   // Manually added admin users for student-provisioned namespaces.
-  const { data: manualUsersData, refetch: refetchManualUsers } = useApi<string[]>(
+  const manualUsersQuery = useApi<string[]>(
     ['manualUsers', course.id],
     `/api/db/self-service-courses/${course.id}/manual-users`,
-    'GET'
+    'GET',
+    undefined,
+    { validate: Array.isArray }
   )
+  const { data: manualUsersData, refetch: refetchManualUsers } = manualUsersQuery
   const manualUsers = Array.isArray(manualUsersData) ? manualUsersData : []
 
   // Creation is binary: more than one namespace means group mode. Namespace
@@ -91,11 +129,14 @@ export function CourseCard({ course }: Props) {
     .sort()[0]
   const activeUntil = formatDate(scheduledDeletion ?? activeUntilDate)
 
-  const { data: selfService, refetch: refetchSelfService } = useApi<{ selfServiceCourse: { selfServiceEnabled: boolean, allowingTeacherUsername?: string } }>(
+  const selfServiceQuery = useApi<SelfServiceResponse>(
     ['selfServiceCourse', course.id],
     `/api/db/self-service-courses/${course.id}`,
-    'GET'
+    'GET',
+    undefined,
+    { validate: isSelfServiceResponse },
   )
+  const { data: selfService, refetch: refetchSelfService } = selfServiceQuery
 
   const isSelfServiceEnabled = selfService?.selfServiceCourse?.selfServiceEnabled ?? false
   const isSelfServicePaused = (
@@ -150,6 +191,53 @@ export function CourseCard({ course }: Props) {
     setCreateOpen(true)
   }
 
+  const queries = [
+    namespaceQuery,
+    selfProvisionedNamespaceQuery,
+    trackedNamespaceQuery,
+    manualUsersQuery,
+    selfServiceQuery
+  ]
+
+  const missingData = queries.some((query) => query.data === undefined)
+  const failedQueries = queries.filter(query => query.error)
+
+  const readsUnavailable =
+    Boolean(accountError) ||
+    failedQueries.length > 0 ||
+    queries.some(query => query.isFetching)
+
+  const readError = accountError?.message ??
+    failedQueries.map(query => query.error?.message).filter(Boolean).join('; ')
+
+  function retryReads() {
+    onRetryAccount()
+    for (const query of queries) void query.refetch()
+  }
+
+  if (missingData) {
+    return (
+      <div className="course-card">
+        <h2>{(course.name.fi ?? course.name.en ?? course.id) as string}</h2>
+        {failedQueries.length > 0 ? (
+          <div role="alert">
+            <p>Could not load course data:</p>
+            <ul>
+              {failedQueries.map((query, index) => (
+                <li key={index}>{query.error?.message}</li>
+              ))}
+            </ul>
+            <button onClick={retryReads}>
+              Retry
+            </button>
+          </div>
+        ) : (
+          <p>Loading course data…</p>
+        )}
+      </div>
+    )
+  }
+
   if (hidden) return null
 
   const displayName = (course.name.fi ?? course.name.en ?? course.id) as string
@@ -182,26 +270,34 @@ export function CourseCard({ course }: Props) {
             </span>
           )}
         </div>
+        {readError && (
+          <div role="alert">
+            <p>Course data may be stale. Changes are disabled: {readError}</p>
+            <button className="btn btn--secondary btn--sm" onClick={retryReads}>
+              Retry
+            </button>
+          </div>
+        )}
         <div className="course-card__actions">
           {!isActive && !isSelfServiceEnabled && !isSelfServicePaused ? (
             <>
-              <button className="btn btn--primary" onClick={() => setSelfProvisionOpen(true)}>
+              <button className="btn btn--primary" onClick={() => setSelfProvisionOpen(true)} disabled={readsUnavailable}>
                 Allow self-provisioning
               </button>
-              <button className="btn btn--primary" onClick={handleCreateOpen}>
+              <button className="btn btn--primary" onClick={handleCreateOpen} disabled={readsUnavailable}>
                 Create namespace
               </button>
             </>
           ) : (
             <>
               {isActive && !isSelfServiceEnabled && !isSelfServicePaused && (
-                <button className="btn btn--manage" onClick={() => setManageOpen(true)}>
+                <button className="btn btn--manage" onClick={() => setManageOpen(true)} disabled={readsUnavailable}>
                   Manage
                 </button>
               )}
 
               {!isActive && (isSelfServiceEnabled || isSelfServicePaused) && (
-                <button className="btn btn--manage" onClick={() => setManageSelfProvisionOpen(true)}>
+                <button className="btn btn--manage" onClick={() => setManageSelfProvisionOpen(true)} disabled={readsUnavailable}>
                   Manage self-provisioning
                 </button>
               )}
@@ -218,6 +314,9 @@ export function CourseCard({ course }: Props) {
           onClose={() => setCreateOpen(false)}
           onCreated={() => { refetch(); setCreateOpen(false) }}
           existing={existingGroups}
+          readsUnavailable={readsUnavailable}
+          readError={readError}
+          onRetryReads={retryReads}
         />
       )}
       {selfProvisionOpen && (
@@ -230,6 +329,9 @@ export function CourseCard({ course }: Props) {
             void refetchSelfService()
             void refetchManualUsers()
           }}
+          readsUnavailable={readsUnavailable}
+          readError={readError}
+          onRetryReads={retryReads}
         />
       )}
       {manageOpen && (
@@ -239,6 +341,9 @@ export function CourseCard({ course }: Props) {
           onClose={() => setManageOpen(false)}
           onDeleted={() => { refetch() }}
           onAddGroups={handleAddGroupsOpen}
+          readsUnavailable={readsUnavailable}
+          readError={readError}
+          onRetryReads={retryReads}
         />
       )}
       {manageSelfProvisionOpen && (
@@ -248,10 +353,15 @@ export function CourseCard({ course }: Props) {
           namespaces={existingSelfProvisionedNamespaces}
           onDeleted={() => { refetchSelfProvisionedNamespaces() }}
           onChangeManualUsers={() => { refetchManualUsers() }}
-          onChangeSelfProvision={() => { refetchSelfService() }}
+          onChangeSelfProvision={async () => {
+            await refetchSelfService({ throwOnError: true })
+          }}
           trackedNamespaces={trackedNamespaces}
           selfProvisionEnabled={isSelfServiceEnabled}
           manualUsers={manualUsers}
+          readsUnavailable={readsUnavailable}
+          readError={readError}
+          onRetryReads={retryReads}
         />
       )}
     </>

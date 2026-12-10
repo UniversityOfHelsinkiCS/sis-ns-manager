@@ -13,9 +13,12 @@ interface Props {
   onClose: () => void
   onDeleted: () => void
   onAddGroups: () => void
+  readsUnavailable: boolean
+  readError: string
+  onRetryReads: () => void
 }
 
-export function ManageModal({ course, namespaces, onClose, onDeleted, onAddGroups }: Props) {
+export function ManageModal({ course, namespaces, onClose, onDeleted, onAddGroups, readsUnavailable, readError, onRetryReads }: Props) {
   const [confirmation, setConfirmation] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -122,7 +125,13 @@ export function ManageModal({ course, namespaces, onClose, onDeleted, onAddGroup
   const columnCount = groupMode ? 4 : 3
 
   return (
-    <Modal title={`Manage — ${course.id}`} onClose={onClose}>
+    <Modal
+      title={`Manage — ${course.id}`}
+      onClose={onClose}
+      readsUnavailable={readsUnavailable}
+      readError={readError}
+      onRetryReads={onRetryReads}
+    >
       <div className="modal-field">
         <span className="modal-field__label">Course</span>
         <span className="modal-field__text">{displayName}</span>

@@ -8,8 +8,18 @@ import useApi from './util/useApi'
 import type { NamespaceSummary } from './util/okdApi'
 
 export default function App() {
-  const { user, isLoading: isUserLoading, isUnauthorized } = useRequiredUser()
-  const { data: config } = useApi<{ clusterName: string }>('config', '/api/config', 'GET')
+  const {
+    user,
+    isLoading: isUserLoading,
+    isUnauthorized,
+    error: userError,
+    refetch: refetchUser,
+  } = useRequiredUser()
+  const {
+    data: config,
+    error: configError,
+    refetch: refetchConfig,
+  } = useApi<{ clusterName: string }>('config', '/api/config', 'GET')
 
   const [courses, setCourses] = useState<CourseUnitRealisation[]>([])
   const [coursesLoaded, setCoursesLoaded] = useState(false)
@@ -18,12 +28,17 @@ export default function App() {
 
   // Same query key as CourseCard, so this shares its request and cache - a
   // card's refetch after create/delete re-sorts the list too.
-  const { data: namespaces, isLoading: namespacesLoading } = useApi<NamespaceSummary[]>(
+  const {
+    data: namespaces,
+    isLoading: namespacesLoading,
+    error: namespacesError,
+    refetch: refetchNamespaces,
+  } = useApi<NamespaceSummary[]>(
     'namespaces',
     '/api/okd/namespaces',
     'GET',
     undefined,
-    { enabled: hasAccess },
+    { enabled: hasAccess, validate: Array.isArray },
   )
 
   // Courses that already have namespaces (and so a Manage button) first; each
@@ -93,7 +108,29 @@ export default function App() {
 
       <main className="app-main">
         <div className="app-main__inner">
-          {isUserLoading ? null : isUnauthorized ? (
+          {configError && (
+            <div role="alert">
+              <p>Failed to load configuration: {configError.message}</p>
+              <button
+                className="btn btn--primary btn--sm"
+                onClick={() => { refetchConfig() }}
+              >
+                Retry
+              </button>
+            </div>
+          )}
+          {isUserLoading ? null
+          : userError && !user ? (
+            <div className="access-notice" role="alert">
+              <p>Could not load your account: {userError.message}</p>
+              <button
+                className="btn btn--primary btn--sm"
+                onClick={() => { refetchUser() }}
+              >
+                Retry
+              </button>
+            </div>
+          ) : isUnauthorized ? (
             <div className="access-notice" role="alert">
               <h2 className="access-notice__title">Not logged in</h2>
               <p className="access-notice__text">
@@ -118,6 +155,17 @@ export default function App() {
             </div>
           ) : hasAccess ? (
             <>
+              {userError && (
+                <div role="alert">
+                  <p>Account refresh failed. Changes are disabled: {userError.message}</p>
+                  <button
+                    className="btn btn--primary btn--sm"
+                    onClick={() => { void refetchUser() }}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
               <div className="page-header">
                 <h1 className="page-header__title">Courses</h1>
                 <p className="page-header__subtitle">
@@ -129,8 +177,41 @@ export default function App() {
                 </p>
               </div>
 
+              {namespacesError && namespaces !== undefined && (
+                <div role="alert">
+                  <p>
+                    Namespace data may be stale: {namespacesError.message}
+                  </p>
+                  <button
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => {
+                      void refetchUser()
+                      void refetchNamespaces()
+                    }}
+                  >
+                    Retry
+                  </button>
+                </div>
+              )}
+
               {/* Wait for namespaces too, so cards don't jump into order. */}
-              {!coursesLoaded || namespacesLoading ? null : courses.length === 0 ? (
+              {namespacesError && namespaces === undefined ? (
+                <div className="access-notice" role="alert">
+                  <h2 className="access-notice__title">Failed to load namespaces</h2>
+                  <p className="access-notice__text">
+                    Could not load namespaces: {namespacesError.message}
+                  </p>
+                  <button
+                    className="btn btn--secondary btn--sm"
+                    onClick={() => {
+                      void refetchUser()
+                      void refetchNamespaces()
+                    }}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : !coursesLoaded || namespacesLoading ? null : courses.length === 0 ? (
                 <div className="access-notice">
                   <h2 className="access-notice__title">No courses</h2>
                   <p className="access-notice__text">
@@ -143,7 +224,11 @@ export default function App() {
               ) : (
                 <div className="course-grid">
                   {sortedCourses.map(course => (
-                    <CourseCard key={course.id} course={course} />
+                    <CourseCard
+                     key={course.id}
+                     course={course}
+                     accountError={userError}
+                     onRetryAccount={() => { void refetchUser() }} />
                   ))}
                 </div>
               )}

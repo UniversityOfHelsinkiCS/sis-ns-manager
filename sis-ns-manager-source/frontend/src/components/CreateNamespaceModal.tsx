@@ -23,6 +23,9 @@ interface Props {
   students: Student[]
   onClose: () => void
   onCreated: () => void
+  readsUnavailable: boolean
+  readError: string
+  onRetryReads: () => void
   // Set when adding groups to a course that already has group namespaces
   // (e.g. for late registrants): the modal is then group-only, numbers the new
   // groups after the existing ones and marks students already in a group.
@@ -62,7 +65,7 @@ const buildGroupNames = (
   return next
 }
 
-export function CreateNamespaceModal({ course, nsName, students, onClose, onCreated, existing }: Props) {
+export function CreateNamespaceModal({ course, nsName, students, onClose, onCreated, existing, readsUnavailable, readError, onRetryReads }: Props) {
   const adding = existing !== undefined
   const offset = existing?.names.length ?? 0
   const initialGroups = adding ? 1 : INITIAL_GROUPS
@@ -210,7 +213,13 @@ export function CreateNamespaceModal({ course, nsName, students, onClose, onCrea
   const roster = [...students].sort(byStudentUsername)
 
   return (
-    <Modal title={adding ? 'Add new groups' : 'Create namespace'} onClose={onClose}>
+    <Modal
+      title={adding ? 'Add new groups' : 'Create namespace'}
+      onClose={onClose}
+      readsUnavailable={readsUnavailable}
+      readError={readError}
+      onRetryReads={onRetryReads}
+    >
       <div className="modal-field">
         <span className="modal-field__label">Course</span>
         <span className="modal-field__text">{displayName}</span>

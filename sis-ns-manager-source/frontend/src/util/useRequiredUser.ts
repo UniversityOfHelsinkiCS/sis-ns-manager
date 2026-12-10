@@ -1,28 +1,21 @@
-import type { User } from '@common/types'
-import useApi from './useApi'
-import { isUnauthorizedResponse } from './redirectToLogin'
+import useApi, { ApiError } from './useApi'
 
-type RequiredUserResult = {
-  user: User | null
-  isLoading: boolean
-  isUnauthorized: boolean
+type CurrentUser = {
+  username: string
+  isAllowed: boolean
 }
 
-const useRequiredUser = (): RequiredUserResult => {
-  const { data, isLoading } = useApi<User>('user', '/api/user', 'GET')
+const useRequiredUser = () => {
+  const { data, isLoading, error, refetch } = useApi<CurrentUser>('user', '/api/user', 'GET')
 
-  if (isLoading || isUnauthorizedResponse(data)) {
-    return {
-      user: null,
-      isLoading,
-      isUnauthorized: isUnauthorizedResponse(data),
-    }
-  }
+  const isUnauthorized = error instanceof ApiError && error.status === 401
 
   return {
-    user: data ?? null,
-    isLoading: false,
-    isUnauthorized: false,
+    user: isUnauthorized ? null : data ?? null,
+    isLoading,
+    isUnauthorized,
+    error: isUnauthorized ? null : error,
+    refetch,
   }
 }
 

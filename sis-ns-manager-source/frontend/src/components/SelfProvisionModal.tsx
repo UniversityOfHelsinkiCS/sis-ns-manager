@@ -13,6 +13,9 @@ interface Props {
   nsPrefix: string
   onClose: () => void
   onCreated: () => void
+  readsUnavailable: boolean
+  readError: string
+  onRetryReads: () => void
 }
 
 // Can be used to add e.g. TAs as admins to all student-provisioned namespaces
@@ -21,7 +24,7 @@ interface ManualUser {
 }
 
 
-export function SelfProvisionModal({ course, nsPrefix, onClose, onCreated }: Props) {
+export function SelfProvisionModal({ course, nsPrefix, onClose, onCreated, readsUnavailable, readError, onRetryReads }: Props) {
   const [name, setPrefix] = useState(nsPrefix)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -73,8 +76,12 @@ export function SelfProvisionModal({ course, nsPrefix, onClose, onCreated }: Pro
   const displayName = (course.name.fi ?? course.name.en ?? course.id) as string
 
   return (
-    <Modal title={`Allow self-provisioning for ${displayName}`}
+    <Modal
+      title={`Allow self-provisioning for ${displayName}`}
       onClose={onClose}
+      readsUnavailable={readsUnavailable}
+      readError={readError}
+      onRetryReads={onRetryReads}
     >
       <div className="modal-field">
         <span className="modal-field__label">Info</span>

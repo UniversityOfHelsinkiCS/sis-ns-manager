@@ -26,20 +26,30 @@ interface Props {
   onClose: () => void
   onDeleted: () => void
   onChangeManualUsers: () => void
-  onChangeSelfProvision: () => void
+  onChangeSelfProvision: () => Promise<void>
+  readsUnavailable: boolean
+  readError: string
+  onRetryReads: () => void
 }
 
 interface ManualUser {
   username: string
 }
 
-export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces, manualUsers: initialManualUsers, selfProvisionEnabled: initialSelfProvisionEnabled, onClose, onDeleted, onChangeManualUsers, onChangeSelfProvision }: Props) {
+export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces, manualUsers: initialManualUsers, selfProvisionEnabled: initialSelfProvisionEnabled, onClose, onDeleted, onChangeManualUsers, onChangeSelfProvision, readsUnavailable, readError, onRetryReads }: Props) {
   const [confirmation, setConfirmation] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   
   const [manualUsername, setManualUsername] = useState('')
   const [manualUsers, setManualUsers] = useState<ManualUser[]>(initialManualUsers.map(user => ({ username: user })))
+
+  const [baselineManualUsers, setBaselineManualUsers] = useState(initialManualUsers)
+
+  const sameUsers = (a: string[], b: string[]) =>
+    a.length === b.length && a.every(username => b.includes(username))
+
+  const manualUsersConflict = !sameUsers(baselineManualUsers, initialManualUsers)
 
   // Per-row deletion of group namespaces: the name of the group namespace whose
   // inline type-to-confirm is currently open, and the text typed into it.
@@ -49,7 +59,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
   const displayName = (course.name.fi ?? course.name.en ?? course.id) as string
   const namespacesCreated = namespaces.length > 0
 
-  const [selfProvisionEnabled, setSelfProvisionEnabled] = useState(initialSelfProvisionEnabled)
+  const selfProvisionEnabled = initialSelfProvisionEnabled
 
   // Namespaces already scheduled for deletion — seeded from the current data
   // (endDate pulled forward well before the normal grace window) and extended
@@ -61,9 +71,14 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     () => new Set(namespaces.filter(isScheduled).map(ns => ns.name)),
   )
 
+  const scheduledNamespaces = new Set([
+    ...scheduled,
+    ...namespaces.filter(isScheduled).map(ns => ns.name),
+  ])
+
   // Namespaces not yet scheduled for deletion — the only ones the bulk delete
   // can act on. When none are left there is nothing to confirm.
-  const pending = namespaces.filter(ns => !scheduled.has(ns.name))
+  const pending = namespaces.filter(ns => !scheduledNamespaces.has(ns.name))
   const canDelete = pending.length > 0
   const partial = pending.length < namespaces.length
 
@@ -76,19 +91,27 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
   async function handleDelete() {
     setLoading(true)
     setError(null)
-    try {
-      await Promise.all(pending.map(ns => {
-        return deleteSelfProvisionedNamespace(course.id, ns.name).then(() => {
-          setScheduled(prev => new Set(prev).add(ns.name))
-        })
-      }))
-    } catch (err) {
-      setError(errorMessage(err, 'Failed to delete namespaces'))
-    } finally {
-      setConfirmation('')
-      setLoading(false)
-      onDeleted()
+
+    const results = await Promise.allSettled(
+      pending.map(ns => deleteSelfProvisionedNamespace(course.id, ns.name)),
+    )
+    const failed: string[] = []
+    results.forEach((result, index) => {
+      const name = pending[index].name
+      if (result.status === 'fulfilled') {
+        setScheduled(prev => new Set(prev).add(name))
+      } else {
+        failed.push(name)
+      }
+    })
+
+    if (failed.length > 0) {
+      setError(`Failed to schedule deletion for: ${failed.join(', ')}`)
     }
+
+    setConfirmation('')
+    setLoading(false)
+    onDeleted()
   }
 
   function startRowConfirm(name: string) {
@@ -127,8 +150,8 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     !manualUsernameError &&
     !manualUsernameTaken
 
-  const manualUsersChanged = manualUsers.some(user => !initialManualUsers.some(init => init === user.username)) ||
-    initialManualUsers.some(init => !manualUsers.some(user => user.username === init))
+  const manualUsersChanged = manualUsers.some(user => !baselineManualUsers.some(init => init === user.username)) ||
+    baselineManualUsers.some(init => !manualUsers.some(user => user.username === init))
   
   function addManualUser() {
     if (!canAddManualUser) return
@@ -144,16 +167,17 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     setLoading(true)
     setError(null)
     try {
-      const deletedManualUsers = initialManualUsers
+      const deletedManualUsers = baselineManualUsers
         .filter(init => !manualUsers.some(user => user.username === init))
       const addedManualUsers = manualUsers
-        .filter(user => !initialManualUsers.includes(user.username))
+        .filter(user => !baselineManualUsers.includes(user.username))
         .map(user => user.username)
       await updateSelfServiceCourseManualUsers(
         course.id,
         addedManualUsers,
         deletedManualUsers
       )
+      setBaselineManualUsers(manualUsers.map(user => user.username))
       await updateSelfProvisionedNamespaceUsernames(course.id, addedManualUsers, deletedManualUsers)
     } catch (err) {
       setError(errorMessage(err, 'Failed to update manual users'))
@@ -172,12 +196,11 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
       } else {
         await resumeSelfProvisioning(course.id)
       }
-      setSelfProvisionEnabled(prev => !prev)
+      await onChangeSelfProvision()
     } catch (err) {
       setError(errorMessage(err, 'Failed to toggle self-provisioning'))
     } finally {
       setLoading(false)
-      onChangeSelfProvision()
     }
   }
 
@@ -186,13 +209,14 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     setError(null)
     try {
       await disallowSelfProvisioning(course.id)
-      setSelfProvisionEnabled(false)
       onClose()
     } catch (err) {
       setError(errorMessage(err, 'Failed to remove self-provisioning'))
     } finally {
       setLoading(false)
-      onChangeSelfProvision()
+      void onChangeSelfProvision().catch(error => {
+        console.error('Failed to refresh self-provisioning configuration', error)
+      })
       onDeleted()
       onChangeManualUsers()
     }
@@ -200,7 +224,13 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
 
 
   return (
-    <Modal title={`Manage self-provisioning — ${displayName}`} onClose={onClose}>
+    <Modal
+      title={`Manage self-provisioning — ${displayName}`}
+      onClose={onClose}
+      readsUnavailable={readsUnavailable}
+      readError={readError}
+      onRetryReads={onRetryReads}
+    >
       <div className="modal-field">
         <span className="modal-field__label">Course</span>
         <span className="modal-field__text">{displayName}</span>
@@ -229,7 +259,12 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
                       <tr className={scheduled.has(ns.name) ? 'ns-table__row--scheduled' : undefined}>
                         <td><code className="ns-table__name">{ns.name}</code></td>
                         <td>{ns.provisioner}</td>
-                        <td>{trackedNamespaces.find(tns => tns.namespaceName === ns.name)?.databaseRequested ? 'Yes' : 'No'}</td>
+                        <td>
+                          {(() => {
+                            const tracked = trackedNamespaces.find(tns => tns.namespaceName === ns.name)
+                            return tracked ? (tracked.databaseRequested ? 'Yes' : 'No') : 'ERR'
+                          })()}
+                        </td>
                         <td>{formatDate(ns.created)}</td>
                         <td className="ns-table__actions">
                           {scheduled.has(ns.name) ? (
@@ -340,6 +375,21 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
             ))}
           </ul>
         )}
+        {manualUsersConflict && (
+          <div role="alert">
+            <p style={{ color: '#c62828', fontSize: 13, margin: '12px 0 0' }}>Admins changed on the server. Reload them before saving.</p>
+            <button
+              className="btn btn--secondary btn--sm"
+              disabled={loading}
+              onClick={() => {
+                setBaselineManualUsers(initialManualUsers)
+                setManualUsers(initialManualUsers.map(username => ({ username })))
+              }}
+            >
+              Reload
+            </button>
+          </div>
+        )}
       </div>
 
       {canDelete && (
@@ -405,7 +455,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
         <button
           className="btn btn--primary"
           onClick={handleSaveChanges}
-          disabled={!manualUsersChanged || loading}
+          disabled={!manualUsersChanged || manualUsersConflict || loading}
         >
           Save changes
         </button>
