@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import type { CourseUnitRealisation, NamespaceInfo, Student } from '@common/types'
+import type { CourseUnitRealisation, NamespaceInfo, Student, TrackedNamespace } from '@common/types'
 import { getActiveUntil, getCourseEndDate, formatDate, courseNsName } from '../utils'
 import { CreateNamespaceModal, type ExistingGroups } from './CreateNamespaceModal'
 import { ManageModal } from './ManageModal'
+import { SelfProvisionModal } from './SelfProvisionModal'
+import { ManageSelfProvisionModal } from './ManageSelfProvisionModal'
 import useApi from '../util/useApi'
 import { getNamespaceUsers, type NamespaceSummary } from '../util/okdApi'
 import './CourseCard.css'
@@ -25,6 +27,29 @@ export function CourseCard({ course }: Props) {
   const courseNamespaces = all
     .filter((ns) => ns.course === course.id)
     .sort((a, b) => a.created.localeCompare(b.created))
+  
+  // Namespaces that are self-provisioned by students for this course.
+  const { data: selfProvisionedNamespacesData, refetch: refetchSelfProvisionedNamespaces } = useApi<NamespaceSummary[]>(
+    ['selfProvisionedNamespaces', course.id],
+    `/api/okd/namespaces/self-provisioned/${course.id}`,
+    'GET'
+  )
+  const selfProvisionedNamespaces = Array.isArray(selfProvisionedNamespacesData) ? selfProvisionedNamespacesData : []
+
+  const { data: trackedNamespacesData } = useApi<TrackedNamespace[]>(
+    ['trackedNamespaces', course.id],
+    `/api/db/self-service-courses/${course.id}/self-provisioned-namespaces`,
+    'GET'
+  )
+  const trackedNamespaces = Array.isArray(trackedNamespacesData) ? trackedNamespacesData : []
+
+  // Manually added admin users for student-provisioned namespaces.
+  const { data: manualUsersData, refetch: refetchManualUsers } = useApi<string[]>(
+    ['manualUsers', course.id],
+    `/api/db/self-service-courses/${course.id}/manual-users`,
+    'GET'
+  )
+  const manualUsers = Array.isArray(manualUsersData) ? manualUsersData : []
 
   // Creation is binary: more than one namespace means group mode. Namespace
   // names are user-defined, so the "Group N" number is just the creation order.
@@ -33,6 +58,16 @@ export function CourseCard({ course }: Props) {
     name: ns.name,
     type: groupMode ? 'group' : 'course',
     groupNumber: groupMode ? i + 1 : undefined,
+    created: ns.created,
+    activeUntil: ns.endDate ?? undefined,
+    studentCount: 0,
+  }))
+
+  const existingSelfProvisionedNamespaces: NamespaceInfo[] = selfProvisionedNamespaces.map((ns) => ({
+    name: ns.name,
+    type: 'self-provisioned',
+    groupNumber: undefined,
+    provisioner: ns.provisioner ?? undefined,
     created: ns.created,
     activeUntil: ns.endDate ?? undefined,
     studentCount: 0,
@@ -52,12 +87,27 @@ export function CourseCard({ course }: Props) {
   // instead, so "Active until" reflects the imminent removal.
   const scheduledDeletion = existingNamespaces
     .map((ns) => ns.activeUntil)
-    .filter((d): d is string => Boolean(d) && new Date(d) < activeUntilDate)
+    .filter((d): d is string => d !== undefined && Boolean(d) && new Date(d) < activeUntilDate)
     .sort()[0]
   const activeUntil = formatDate(scheduledDeletion ?? activeUntilDate)
 
+  const { data: selfService, refetch: refetchSelfService } = useApi<{ selfServiceCourse: { selfServiceEnabled: boolean, allowingTeacherUsername?: string } }>(
+    ['selfServiceCourse', course.id],
+    `/api/db/self-service-courses/${course.id}`,
+    'GET'
+  )
+
+  const isSelfServiceEnabled = selfService?.selfServiceCourse?.selfServiceEnabled ?? false
+  const isSelfServicePaused = (
+    !selfService?.selfServiceCourse?.selfServiceEnabled &&
+    selfService?.selfServiceCourse?.allowingTeacherUsername !== null &&
+    selfService?.selfServiceCourse?.allowingTeacherUsername !== undefined
+  ) ?? false
+
   const [open, setCreateOpen] = useState(false)
   const [manageOpen, setManageOpen] = useState(false)
+  const [manageSelfProvisionOpen, setManageSelfProvisionOpen] = useState(false)
+  const [selfProvisionOpen, setSelfProvisionOpen] = useState(false)
   const [students, setStudents] = useState<Student[]>([])
   // Set while the create modal is open in "Add new groups" mode.
   const [existingGroups, setExistingGroups] = useState<ExistingGroups | undefined>()
@@ -126,21 +176,36 @@ export function CourseCard({ course }: Props) {
               <line x1="10" y1="14" x2="21" y2="3"/>
             </svg>
           </a>
-          {isActive && (
+          {(isActive || isSelfServiceEnabled || isSelfServicePaused) && (
             <span className={`course-card__active-until${(pastCourseEnd || scheduledDeletion) ? ' course-card__active-until--expired' : ''}`}>
               Active until {activeUntil}
             </span>
           )}
         </div>
         <div className="course-card__actions">
-          {isActive ? (
-            <button className="btn btn--manage" onClick={() => setManageOpen(true)}>
-              Manage
-            </button>
+          {!isActive && !isSelfServiceEnabled && !isSelfServicePaused ? (
+            <>
+              <button className="btn btn--primary" onClick={() => setSelfProvisionOpen(true)}>
+                Allow self-provisioning
+              </button>
+              <button className="btn btn--primary" onClick={handleCreateOpen}>
+                Create namespace
+              </button>
+            </>
           ) : (
-            <button className="btn btn--primary" onClick={handleCreateOpen}>
-              Create namespace
-            </button>
+            <>
+              {isActive && !isSelfServiceEnabled && !isSelfServicePaused && (
+                <button className="btn btn--manage" onClick={() => setManageOpen(true)}>
+                  Manage
+                </button>
+              )}
+
+              {!isActive && (isSelfServiceEnabled || isSelfServicePaused) && (
+                <button className="btn btn--manage" onClick={() => setManageSelfProvisionOpen(true)}>
+                  Manage self-provisioning
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>
@@ -155,6 +220,18 @@ export function CourseCard({ course }: Props) {
           existing={existingGroups}
         />
       )}
+      {selfProvisionOpen && (
+        <SelfProvisionModal
+          course={course}
+          nsPrefix={nsName}
+          onClose={() => setSelfProvisionOpen(false)}
+          onCreated={() => {
+            setSelfProvisionOpen(false)
+            void refetchSelfService()
+            void refetchManualUsers()
+          }}
+        />
+      )}
       {manageOpen && (
         <ManageModal
           course={course}
@@ -162,6 +239,19 @@ export function CourseCard({ course }: Props) {
           onClose={() => setManageOpen(false)}
           onDeleted={() => { refetch() }}
           onAddGroups={handleAddGroupsOpen}
+        />
+      )}
+      {manageSelfProvisionOpen && (
+        <ManageSelfProvisionModal
+          course={course}
+          onClose={() => setManageSelfProvisionOpen(false)}
+          namespaces={existingSelfProvisionedNamespaces}
+          onDeleted={() => { refetchSelfProvisionedNamespaces() }}
+          onChangeManualUsers={() => { refetchManualUsers() }}
+          onChangeSelfProvision={() => { refetchSelfService() }}
+          trackedNamespaces={trackedNamespaces}
+          selfProvisionEnabled={isSelfServiceEnabled}
+          manualUsers={manualUsers}
         />
       )}
     </>

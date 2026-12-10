@@ -10,11 +10,26 @@ export type GroupAssignment = Record<string, number>
 
 export interface NamespaceInfo {
   name: string
-  type: 'course' | 'group'
+  type: 'course' | 'group' | 'self-provisioned'
   groupNumber?: number
+  provisioner?: string
   created: string // ISO date string
   activeUntil?: string // ISO date string, set when enrolled for deletion
   studentCount: number
+}
+
+export interface TrackedNamespace {
+  id: number
+  selfServiceCourseId: number
+  provisionerUserId: string
+  provisionerUsername: string
+  namespaceName: string
+  databaseRequested: boolean
+  demoOnly: boolean
+  courseName: string
+  courseCode: string
+  createdAt: Date
+  updatedAt: Date
 }
 
 // --- SIS CourseUnitRealisation ---

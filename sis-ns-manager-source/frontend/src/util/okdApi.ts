@@ -5,6 +5,7 @@ export type NamespaceSummary = {
   created: string
   endDate: string | null
   course: string | null
+  provisioner: string | null
 }
 
 export const createNamespace = (name: string, courseId: string, usernames: string[] = []) =>
@@ -34,6 +35,32 @@ export const getNamespaceUsers = async (name: string): Promise<string[]> => {
 
 export const deleteNamespace = (name: string) =>
   axios.delete(`/api/okd/namespaces/${encodeURIComponent(name)}`)
+
+export const updateSelfProvisionedNamespaceUsernames = async (courseId: string, added: string[], removed: string[]): Promise<void> => {
+  await axios.put(
+    `/api/okd/namespaces/self-provisioned/${encodeURIComponent(courseId)}/users`,
+    { added, removed },
+  )
+}
+
+export const addSelfProvisionedNamespaceUsernames = async (courseId: string, usernames: string[]): Promise<string[]> => {
+  const { data } = await axios.post<{ namespace: string; users: string[] }>(
+    `/api/okd/namespaces/self-provisioned/${encodeURIComponent(courseId)}/users`,
+    { usernames },
+  )
+  return data.users
+}
+
+export const deleteSelfProvisionedNamespaceUsernames = async (courseId: string, usernames: string[]): Promise<string[]> => {
+  const { data } = await axios.delete<{ namespace: string; users: string[] }>(
+    `/api/okd/namespaces/self-provisioned/${encodeURIComponent(courseId)}/users`,
+    { data: { usernames } },
+  )
+  return data.users
+}
+
+export const deleteSelfProvisionedNamespace = (courseId: string, nsName: string) =>
+  axios.delete(`/api/okd/namespaces/self-provisioned/${encodeURIComponent(courseId)}/delete/${encodeURIComponent(nsName)}`)
 
 // Extracts a user-facing message from an axios error (the backend sends
 // { message }), falling back to a generic string.

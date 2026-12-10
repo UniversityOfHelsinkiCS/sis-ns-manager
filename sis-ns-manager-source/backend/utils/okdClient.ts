@@ -16,6 +16,10 @@ export const END_DATE_ANNOTATION = 'sis-ns-manager/endDate'
 // be customised at creation time.
 export const COURSE_ANNOTATION = 'sis-ns-manager/course'
 
+export const SELF_PROVISION_PROVISIONER_ANNOTATION = 'sis-ns-manager-student/provisioner'
+export const SELF_PROVISION_END_DATE_ANNOTATION = 'sis-ns-manager-student/endDate'
+export const SELF_PROVISION_COURSE_ANNOTATION = 'sis-ns-manager-student/course'
+
 const errStatus = (err: unknown): number | undefined =>
   (err as { code?: number }).code ?? (err as { statusCode?: number }).statusCode
 
@@ -92,6 +96,21 @@ export const getNamespaceProvisioner = async (
   try {
     const ns = await core.readNamespace({ name })
     return ns.metadata?.annotations?.[PROVISIONER_ANNOTATION] ?? null
+  } catch (err) {
+    if (errStatus(err) === 404) return null
+    throw err
+  }
+}
+
+// Returns the course code annotation of a namespace, or null if the namespace
+// does not exist or carries no course code.
+export const getNamespaceCourse = async (
+  name: string,
+): Promise<string | null> => {
+  const { core } = clients()
+  try {
+    const ns = await core.readNamespace({ name })
+    return ns.metadata?.annotations?.[COURSE_ANNOTATION] ?? ns.metadata?.annotations?.[SELF_PROVISION_COURSE_ANNOTATION] ?? null
   } catch (err) {
     if (errStatus(err) === 404) return null
     throw err
@@ -206,4 +225,33 @@ export const grantNamespaceAdmin = async (
 ) => {
   await ensureAdminGroup(namespace, usernames)
   await ensureGroupAdminBinding(namespace)
+}
+
+export const revokeNamespaceAdmin = async (
+  namespace: string,
+  usernames: string[],
+) => {
+  const { core, custom } = clients()
+  const name = adminGroupName(namespace)
+
+  let current: string[] | null = null
+  try {
+    const group = (await custom.getClusterCustomObject({
+      ...GROUP_API,
+      name,
+    })) as unknown as { users?: string[] }
+    current = group.users ?? []
+  } catch (err) {
+    if (errStatus(err) !== 404) throw err
+  }
+
+  if (current === null) return
+
+  const remaining = current.filter(u => !usernames.includes(u))
+  if (remaining.length === current.length) return
+
+  await custom.patchClusterCustomObject(
+    { ...GROUP_API, name, body: { users: remaining } },
+    setHeaderOptions('Content-Type', PatchStrategy.MergePatch),
+  )
 }
