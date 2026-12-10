@@ -163,6 +163,18 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
   const [manageOpen, setManageOpen] = useState(false)
   const [selfProvisionOpen, setSelfProvisionOpen] = useState(false)
   const [students, setStudents] = useState<Student[]>([])
+
+  const [openingManagement, setOpeningManagement] = useState(false)
+  const [pendingRefreshes, setPendingRefreshes] = useState(0)
+
+  async function refreshAndBlock(refresh: () => Promise<unknown>): Promise<void> {
+    setPendingRefreshes((count) => count + 1)
+    try {
+      await refresh()
+    } finally {
+      setPendingRefreshes((count) => count - 1)
+    }
+  }
   // Set while the create modal is open in "Add new groups" mode.
   const [existingGroups, setExistingGroups] = useState<ExistingGroups | undefined>()
 
@@ -205,15 +217,26 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
   }
 
   async function handleManageSelfProvisionOpen() {
-    const results = await Promise.all([
-      selfProvisionedNamespaceQuery.refetch(),
-      trackedNamespaceQuery.refetch(),
-      manualUsersQuery.refetch(),
-      selfServiceQuery.refetch(),
-    ])
+    setOpeningManagement(true)
+    try {
+      const results = await Promise.all([
+        selfProvisionedNamespaceQuery.refetch(),
+        trackedNamespaceQuery.refetch(),
+        manualUsersQuery.refetch(),
+        selfServiceQuery.refetch(),
+      ])
 
-    if (results.some(result => result.error)) return
-    setManageSelfProvisionOpen(true)
+      if (results.some(result => result.error)) return
+
+      const config = results[3].data?.selfServiceCourse
+      if (!config || (!config.selfServiceEnabled && !config.allowingTeacherUsername)) {
+        return
+      }
+
+      setManageSelfProvisionOpen(true)
+    } finally {
+     setOpeningManagement(false)
+   }
   }
 
   const queries = [
@@ -226,14 +249,20 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
 
   const missingData = queries.some((query) => query.data === undefined)
   const failedQueries = queries.filter(query => query.error)
+  const selfServiceRemoved =
+    manageSelfProvisionOpen && !isSelfServiceEnabled && !isSelfServicePaused
 
   const readsUnavailable =
     Boolean(accountError) ||
     failedQueries.length > 0 ||
-    queries.some(query => query.isFetching)
+    openingManagement ||
+    pendingRefreshes > 0 ||
+    selfServiceRemoved
 
-  const readError = accountError?.message ??
-    failedQueries.map(query => query.error?.message).filter(Boolean).join('; ')
+  const readError = selfServiceRemoved
+    ? 'Self-provisioning was removed. Close this dialog.'
+    : accountError?.message ??
+      failedQueries.map(query => query.error?.message).filter(Boolean).join('; ')
 
   function retryReads() {
     onRetryAccount()
@@ -337,7 +366,10 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
           nsName={nsName}
           students={students}
           onClose={() => setCreateOpen(false)}
-          onCreated={() => { refetch(); setCreateOpen(false) }}
+          onCreated={() => {
+            setCreateOpen(false)
+            void refreshAndBlock(() => refetch())
+          }}
           existing={existingGroups}
           readsUnavailable={readsUnavailable}
           readError={readError}
@@ -351,8 +383,9 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
           onClose={() => setSelfProvisionOpen(false)}
           onCreated={() => {
             setSelfProvisionOpen(false)
-            void refetchSelfService()
-            void refetchManualUsers()
+            void refreshAndBlock(() =>
+              Promise.all([refetchSelfService(), refetchManualUsers()]),
+            )
           }}
           readsUnavailable={readsUnavailable}
           readError={readError}
@@ -364,7 +397,9 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
           course={course}
           namespaces={existingNamespaces}
           onClose={() => setManageOpen(false)}
-          onDeleted={() => { refetch() }}
+          onDeleted={() => {
+            void refreshAndBlock(() => refetch())
+          }}
           onAddGroups={handleAddGroupsOpen}
           readsUnavailable={readsUnavailable}
           readError={readError}
@@ -376,10 +411,14 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
           course={course}
           onClose={() => setManageSelfProvisionOpen(false)}
           namespaces={existingSelfProvisionedNamespaces}
-          onDeleted={() => { refetchSelfProvisionedNamespaces() }}
-          onChangeManualUsers={() => { refetchManualUsers() }}
+          onDeleted={() => {
+            void refreshAndBlock(() => refetchSelfProvisionedNamespaces())
+          }}
+          onChangeManualUsers={() => {
+            void refreshAndBlock(() => refetchManualUsers())
+          }}
           onChangeSelfProvision={async () => {
-            await refetchSelfService({ throwOnError: true })
+            refreshAndBlock(() => refetchSelfService({ throwOnError: true }))
           }}
           trackedNamespaces={trackedNamespaces}
           selfProvisionEnabled={isSelfServiceEnabled}
