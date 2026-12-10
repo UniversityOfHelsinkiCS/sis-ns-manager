@@ -58,12 +58,17 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
     .sort((a, b) => a.created.localeCompare(b.created))
   
   // Namespaces that are self-provisioned by students for this course.
+  const [manageSelfProvisionOpen, setManageSelfProvisionOpen] = useState(false)
+
   const selfProvisionedNamespaceQuery = useApi<NamespaceSummary[]>(
     ['selfProvisionedNamespaces', course.id],
     `/api/okd/namespaces/self-provisioned/${course.id}`,
     'GET',
     undefined,
-    { validate: Array.isArray }
+    {
+      validate: Array.isArray,
+      refetchInterval: manageSelfProvisionOpen ? 30_000 : false,
+    }
   )
   const { data: selfProvisionedNamespacesData, refetch: refetchSelfProvisionedNamespaces } = selfProvisionedNamespaceQuery
   const selfProvisionedNamespaces = Array.isArray(selfProvisionedNamespacesData) ? selfProvisionedNamespacesData : []
@@ -73,7 +78,10 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
     `/api/db/self-service-courses/${course.id}/self-provisioned-namespaces`,
     'GET',
     undefined,
-    { validate: Array.isArray }
+    {
+      validate: Array.isArray,
+      refetchInterval: manageSelfProvisionOpen ? 30_000 : false,
+    }
   )
   const { data: trackedNamespacesData } = trackedNamespaceQuery
   const trackedNamespaces = Array.isArray(trackedNamespacesData) ? trackedNamespacesData : []
@@ -84,7 +92,10 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
     `/api/db/self-service-courses/${course.id}/manual-users`,
     'GET',
     undefined,
-    { validate: Array.isArray }
+    {
+      validate: Array.isArray,
+      refetchInterval: 30_000,
+    }
   )
   const { data: manualUsersData, refetch: refetchManualUsers } = manualUsersQuery
   const manualUsers = Array.isArray(manualUsersData) ? manualUsersData : []
@@ -134,7 +145,10 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
     `/api/db/self-service-courses/${course.id}`,
     'GET',
     undefined,
-    { validate: isSelfServiceResponse },
+    {
+      validate: isSelfServiceResponse,
+      refetchInterval: 30_000,
+    },
   )
   const { data: selfService, refetch: refetchSelfService } = selfServiceQuery
 
@@ -147,7 +161,6 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
 
   const [open, setCreateOpen] = useState(false)
   const [manageOpen, setManageOpen] = useState(false)
-  const [manageSelfProvisionOpen, setManageSelfProvisionOpen] = useState(false)
   const [selfProvisionOpen, setSelfProvisionOpen] = useState(false)
   const [students, setStudents] = useState<Student[]>([])
   // Set while the create modal is open in "Add new groups" mode.
@@ -189,6 +202,18 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
     })
     setManageOpen(false)
     setCreateOpen(true)
+  }
+
+  async function handleManageSelfProvisionOpen() {
+    const results = await Promise.all([
+      selfProvisionedNamespaceQuery.refetch(),
+      trackedNamespaceQuery.refetch(),
+      manualUsersQuery.refetch(),
+      selfServiceQuery.refetch(),
+    ])
+
+    if (results.some(result => result.error)) return
+    setManageSelfProvisionOpen(true)
   }
 
   const queries = [
@@ -297,7 +322,7 @@ export function CourseCard({ course, accountError, onRetryAccount }: Props) {
               )}
 
               {!isActive && (isSelfServiceEnabled || isSelfServicePaused) && (
-                <button className="btn btn--manage" onClick={() => setManageSelfProvisionOpen(true)} disabled={readsUnavailable}>
+                <button className="btn btn--manage" onClick={handleManageSelfProvisionOpen} disabled={readsUnavailable}>
                   Manage self-provisioning
                 </button>
               )}
