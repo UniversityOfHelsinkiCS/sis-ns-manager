@@ -67,14 +67,18 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
   // waiting on a refetch.
   const isScheduled = (ns: NamespaceInfo) =>
     ns.activeUntil ? new Date(ns.activeUntil) < getActiveUntil(course) : false
+
+  const scheduleKey = (ns: NamespaceInfo) => `${ns.name}/${ns.created}`
+
   const [scheduled, setScheduled] = useState<Set<string>>(
-    () => new Set(namespaces.filter(isScheduled).map(ns => ns.name)),
+    () => new Set(),
   )
 
-  const scheduledNamespaces = new Set([
-    ...scheduled,
-    ...namespaces.filter(isScheduled).map(ns => ns.name),
-  ])
+  const scheduledNamespaces = new Set(
+    namespaces
+      .filter(ns => isScheduled(ns) || scheduled.has(scheduleKey(ns)))
+      .map(ns => ns.name),
+  )
 
   // Namespaces not yet scheduled for deletion — the only ones the bulk delete
   // can act on. When none are left there is nothing to confirm.
@@ -99,7 +103,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     results.forEach((result, index) => {
       const name = pending[index].name
       if (result.status === 'fulfilled') {
-        setScheduled(prev => new Set(prev).add(name))
+        setScheduled(prev => new Set(prev).add(scheduleKey(pending[index])))
       } else {
         failed.push(name)
       }
@@ -123,12 +127,12 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
     setRowConfirm(null)
     setRowInput('')
   }
-  async function handleRowDelete(name: string) {
+  async function handleRowDelete(ns: NamespaceInfo) {
     setLoading(true)
     setError(null)
     try {
-      await deleteSelfProvisionedNamespace(course.id, name)
-      setScheduled(prev => new Set(prev).add(name))
+      await deleteSelfProvisionedNamespace(course.id, ns.name)
+      setScheduled(prev => new Set(prev).add(scheduleKey(ns)))
       cancelRowConfirm()
     } catch (err) {
       setError(errorMessage(err, 'Failed to delete namespace'))
@@ -301,7 +305,7 @@ export function ManageSelfProvisionModal({ course, namespaces, trackedNamespaces
                               />
                               <button
                                 className="btn btn--danger btn--sm"
-                                onClick={() => handleRowDelete(ns.name)}
+                                onClick={() => handleRowDelete(ns)}
                                 disabled={rowInput !== ns.name || loading}
                               >
                                 {loading ? 'Deleting…' : 'Delete namespace'}
