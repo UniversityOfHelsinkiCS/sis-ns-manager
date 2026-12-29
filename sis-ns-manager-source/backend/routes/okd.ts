@@ -1,7 +1,11 @@
 import express from 'express'
 import type { User } from '../../common/types.ts'
 import { getCourse, getStudentsByNumbers } from '../utils/sisService.ts'
-import { getTrackedSelfProvisionedNamespaces } from '../utils/dbService.ts'
+import {
+  getTrackedSelfProvisionedNamespaces,
+  getSelfServiceCourseByCourseCode,
+  deleteTrackedNamespaceByCourse
+} from '../utils/dbService.ts'
 import {
   PROVISIONER_ANNOTATION,
   END_DATE_ANNOTATION,
@@ -89,6 +93,7 @@ okdRouter.get('/namespaces/self-provisioned/:id', requireCourseOwner, async (req
 okdRouter.delete('/namespaces/self-provisioned/:id/delete/:nsName', [requireCourseOwner, requireCourseNamespace], async (req, res) => {
   const user = req.user as User
   const name = req.params.nsName
+  const courseCode = req.params.id
   if (typeof name !== 'string') {
     res.status(400).json({ message: 'Invalid namespace name' })
     return
@@ -99,7 +104,18 @@ okdRouter.delete('/namespaces/self-provisioned/:id/delete/:nsName', [requireCour
   const endDate = toDateString(tomorrow)
 
   if (isDemoUser(user)) {
-    res.json({ name, endDate })
+    // Simply delete the tracked namespace from the database when the user is a demo user
+    const course = await getSelfServiceCourseByCourseCode(courseCode)
+    if (!course) {
+      res.status(404).json({ message: 'Course not found' })
+      return
+    }
+    const deletedCount = await deleteTrackedNamespaceByCourse(course.id, name, true)
+    if (deletedCount === 0) {
+      res.status(404).json({ message: `Namespace ${name} not found for this course` })
+      return
+    }
+    res.json({ name, endDate, deletedCount })
     return
   }
 

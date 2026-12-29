@@ -228,3 +228,18 @@ export const createSelfServiceCourseResponsibilities = async (
   )
   return createdResponsibilities.map(r => r.id)
 }
+
+export const deleteTrackedNamespaceByCourse = async (
+    self_service_course_id: number,
+    namespace_name: string,
+    demo_only: boolean
+): Promise<number> => {
+  return await TrackedNamespace.destroy({
+    where: {
+      self_service_course_id,
+      namespace_name,
+      demo_only,
+      cluster: CLUSTER_NAME
+    }
+  })
+}
