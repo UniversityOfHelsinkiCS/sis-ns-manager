@@ -11,6 +11,7 @@ export class TrackedNamespace extends Model {
   declare provisioner_username: string
   declare namespace_name: string
   declare database_requested: boolean
+  declare database_name: string
   declare cluster: string
   declare demo_only: boolean
   declare selfServiceCourse?: SelfServiceCourse
@@ -45,6 +46,10 @@ TrackedNamespace.init(
       type: DataTypes.BOOLEAN,
       allowNull: false,
       defaultValue: false,
+    },
+    database_name: {
+      type: DataTypes.TEXT,
+      allowNull: true,
     },
     demo_only: {
       type: DataTypes.BOOLEAN,
