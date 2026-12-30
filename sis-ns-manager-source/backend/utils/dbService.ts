@@ -230,6 +230,7 @@ export const getSelfServiceCourseManualUsers = async (
       model: SelfServiceCourseResponsibility,
       as: 'responsibilities',
       attributes: ['responsible_person_id'],
+      required: false,
       where: {
         demo_only: demoOnly,
         cluster: CLUSTER_NAME
