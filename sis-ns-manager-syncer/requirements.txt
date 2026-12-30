@@ -1,0 +1,4 @@
+# Python dependencies for the syncer
+kubernetes
+SQLAlchemy
+psycopg[binary]
