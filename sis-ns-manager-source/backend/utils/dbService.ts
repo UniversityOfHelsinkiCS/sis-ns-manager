@@ -2,7 +2,7 @@ import { SelfServiceCourse } from '../db/models/SelfServiceCourse.ts'
 import { SelfServiceCourseResponsibility } from '../db/models/SelfServiceCourseResponsibility.ts'
 import { TrackedNamespace } from '../db/models/TrackedNamespaces.ts'
 import { sequelize } from '../db/sequelize.ts'
-import { CLUSTER_NAME } from './config.ts'
+import { CLUSTER_NAME, demoOnly } from './config.ts'
 import '../db/associations.ts'
 
 export const createSelfServiceCourse = async (
@@ -12,7 +12,6 @@ export const createSelfServiceCourse = async (
     end_date: string,
     self_service_enabled: boolean,
     allowing_teacher_username: string,
-    demo_only: boolean,
     ns_prefix: string,
     usernames: string[]
 ): Promise<number> => {
@@ -22,7 +21,8 @@ export const createSelfServiceCourse = async (
       where: {
         course_unit_realisation_code,
         self_service_enabled: false,
-        cluster: CLUSTER_NAME
+        cluster: CLUSTER_NAME,
+        demo_only: demoOnly
       },
       transaction,
       lock: transaction.LOCK.UPDATE,
@@ -40,7 +40,7 @@ export const createSelfServiceCourse = async (
         start_date,
         end_date,
         allowing_teacher_username,
-        demo_only,
+        demo_only: demoOnly,
         ns_prefix,
         updated_at: now
       }, { transaction })
@@ -53,7 +53,7 @@ export const createSelfServiceCourse = async (
       self_service_enabled,
       cluster: CLUSTER_NAME,
       allowing_teacher_username,
-      demo_only,
+      demo_only: demoOnly,
       ns_prefix,
       created_at: now,
       updated_at: now
@@ -64,7 +64,7 @@ export const createSelfServiceCourse = async (
       [...new Set([...usernames, allowing_teacher_username])].map(username => ({
         self_service_course_id: course.id,
         responsible_person_id: username,
-        demo_only,
+        demo_only: demoOnly,
         cluster: CLUSTER_NAME,
         created_at: now,
         updated_at: now
@@ -85,10 +85,20 @@ export const disableSelfServiceCourse = async (
     updated_at: now,
     allowing_teacher_username: null
   },
-    { where: { id: self_service_course_id } }
+  {
+    where: {
+      id: self_service_course_id,
+      demo_only: demoOnly,
+      cluster: CLUSTER_NAME
+    }
+  }
   )
   await SelfServiceCourseResponsibility.destroy({
-    where: { self_service_course_id }
+    where: {
+      self_service_course_id,
+      demo_only: demoOnly,
+      cluster: CLUSTER_NAME
+    }
   })
 }
 
@@ -100,7 +110,13 @@ export const pauseSelfServiceCourse = async (
     self_service_enabled: false,
     updated_at: now
   },
-    { where: { id: self_service_course_id } }
+  {
+    where: {
+      id: self_service_course_id,
+      demo_only: demoOnly,
+      cluster: CLUSTER_NAME
+    }
+  }
   )
 }
 
@@ -112,7 +128,13 @@ export const resumeSelfServiceCourse = async (
     self_service_enabled: true,
     updated_at: now
   },
-    { where: { id: self_service_course_id } }
+  {
+    where: {
+      id: self_service_course_id,
+      demo_only: demoOnly,
+      cluster: CLUSTER_NAME
+    }
+  }
   )
 }
 
@@ -120,7 +142,11 @@ export const deleteSelfServiceCourse = async (
     self_service_course_id: number
 ): Promise<void> => {
   await SelfServiceCourse.destroy({
-    where: { id: self_service_course_id }
+    where: { 
+      id: self_service_course_id,
+      demo_only: demoOnly,
+      cluster: CLUSTER_NAME
+    }
   })
 }
 
@@ -128,14 +154,15 @@ export const updateSelfServiceCourseResponsibilities = async (
     self_service_course_id: number,
     added: string[],
     removed: string[],
-    demo_only: boolean
 ): Promise<void> => {
   await sequelize.transaction(async (transaction) => {
     if (removed.length > 0) {
       await SelfServiceCourseResponsibility.destroy({
         where: {
           self_service_course_id,
-          responsible_person_id: removed
+          responsible_person_id: removed,
+          demo_only: demoOnly,
+          cluster: CLUSTER_NAME,
         },
         transaction
       })
@@ -146,7 +173,7 @@ export const updateSelfServiceCourseResponsibilities = async (
         added.map(username => ({
           self_service_course_id,
           responsible_person_id: username,
-          demo_only,
+          demo_only: demoOnly,
           cluster: CLUSTER_NAME,
           created_at: now,
           updated_at: now
@@ -161,13 +188,16 @@ export const getSelfServiceCourseByCourseCode = async (
     course_code: string
 ): Promise<SelfServiceCourse|null> => {
   return await SelfServiceCourse.findOne({
-    where: { course_unit_realisation_code: course_code, cluster: CLUSTER_NAME }
+    where: {
+      course_unit_realisation_code: course_code,
+      cluster: CLUSTER_NAME,
+      demo_only: demoOnly,
+    }
   })
 }
 
 export const getTrackedSelfProvisionedNamespaces = async (
     self_service_course_code: string,
-    demo_only: boolean = false
 ): Promise<{ namespaces: TrackedNamespace[] }> => {
   const namespaces = await TrackedNamespace.findAll({
     include: [{
@@ -175,28 +205,35 @@ export const getTrackedSelfProvisionedNamespaces = async (
       as: 'selfServiceCourse',
       where: {
         course_unit_realisation_code: self_service_course_code,
-        demo_only,
+        demo_only: demoOnly,
         cluster: CLUSTER_NAME
       }
-    }]
+    }],
+    where: {
+      demo_only: demoOnly,
+      cluster: CLUSTER_NAME
+    }
   })
   return { namespaces }
 }
 
 export const getSelfServiceCourseManualUsers = async (
     self_service_course_code: string,
-    demo_only: boolean = false
 ): Promise<{ usernames: string[] }> => {
   const course = await SelfServiceCourse.findOne({
     where: {
       course_unit_realisation_code: self_service_course_code,
-      demo_only: demo_only,
+      demo_only: demoOnly,
       cluster: CLUSTER_NAME
      },
     include: [{
       model: SelfServiceCourseResponsibility,
       as: 'responsibilities',
-      attributes: ['responsible_person_id']
+      attributes: ['responsible_person_id'],
+      where: {
+        demo_only: demoOnly,
+        cluster: CLUSTER_NAME
+      }
     }]
   })
   if (!course) {
@@ -213,14 +250,13 @@ export const getSelfServiceCourseManualUsers = async (
 export const createSelfServiceCourseResponsibilities = async (
     self_service_course_id: number,
     responsibilities: string[],
-    demo_only: boolean
 ): Promise<number[]> => {
   const now = new Date()
   const createdResponsibilities = await SelfServiceCourseResponsibility.bulkCreate(
     responsibilities.map(responsibility => ({
       self_service_course_id,
       responsible_person_id: responsibility,
-      demo_only,
+      demo_only: demoOnly,
       cluster: CLUSTER_NAME,
       created_at: now,
       updated_at: now
@@ -232,13 +268,12 @@ export const createSelfServiceCourseResponsibilities = async (
 export const deleteTrackedNamespaceByCourse = async (
     self_service_course_id: number,
     namespace_name: string,
-    demo_only: boolean
 ): Promise<number> => {
   return await TrackedNamespace.destroy({
     where: {
       self_service_course_id,
       namespace_name,
-      demo_only,
+      demo_only: demoOnly,
       cluster: CLUSTER_NAME
     }
   })

@@ -2,7 +2,6 @@ import express from 'express'
 import type { User } from '../../common/types.ts'
 import requireCourseOwner from '../middleware/requireCourseOwner.ts'
 import { isValidUsername } from '../utils/validations.ts'
-import { demoOnly } from '../utils/config.ts'
 import {
   createSelfServiceCourse,
   deleteSelfServiceCourse,
@@ -46,7 +45,6 @@ dbRouter.post('/self-service-courses/:id/allow', requireCourseOwner, async (
         courseEndDate.toISOString(),
         true,
         user.username,
-        demoOnly,
         nsPrefix,
         usernames
       )
@@ -178,7 +176,7 @@ dbRouter.get('/self-service-courses/:id/self-provisioned-namespaces', requireCou
       res.status(400).send({ message: 'Course ID was expected as a string' })
       return
     }
-    const { namespaces } = await getTrackedSelfProvisionedNamespaces(courseId, demoOnly)
+    const { namespaces } = await getTrackedSelfProvisionedNamespaces(courseId)
     res.json(namespaces.map(ns => ({
       id: ns.id,
       selfServiceCourseId: ns.self_service_course_id,
@@ -209,7 +207,7 @@ dbRouter.get('/self-service-courses/:id/manual-users', requireCourseOwner, async
       res.status(400).send({ message: 'Course ID was expected as a string' })
       return
     }
-    const manualUsers = await getSelfServiceCourseManualUsers(courseId, demoOnly)
+    const manualUsers = await getSelfServiceCourseManualUsers(courseId)
     res.json(manualUsers.usernames)
   } catch (err) {
     console.error(err)
@@ -277,7 +275,7 @@ dbRouter.put('/self-service-courses/:id/manual-users', requireCourseOwner, async
       return
     }
 
-    await updateSelfServiceCourseResponsibilities(selfServiceCourse.id, addedUsernames, removedUsernames, selfServiceCourse.demo_only)
+    await updateSelfServiceCourseResponsibilities(selfServiceCourse.id, addedUsernames, removedUsernames)
     res.status(200).send({ courseCode })
   } catch (err) {
     console.error(err)

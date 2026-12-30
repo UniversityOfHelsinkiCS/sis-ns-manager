@@ -63,7 +63,7 @@ okdRouter.get('/namespaces/self-provisioned/:id', requireCourseOwner, async (req
   }
 
   if (isDemoUser(req.user as User)) {
-    const dbDemoNamespaces = await getTrackedSelfProvisionedNamespaces(courseCode, true)
+    const dbDemoNamespaces = await getTrackedSelfProvisionedNamespaces(courseCode)
     res.json(
       dbDemoNamespaces.namespaces.map((ns) => ({
         name: ns.namespace_name,
@@ -110,7 +110,7 @@ okdRouter.delete('/namespaces/self-provisioned/:id/delete/:nsName', [requireCour
       res.status(404).json({ message: 'Course not found' })
       return
     }
-    const deletedCount = await deleteTrackedNamespaceByCourse(course.id, name, true)
+    const deletedCount = await deleteTrackedNamespaceByCourse(course.id, name)
     if (deletedCount === 0) {
       res.status(404).json({ message: `Namespace ${name} not found for this course` })
       return
