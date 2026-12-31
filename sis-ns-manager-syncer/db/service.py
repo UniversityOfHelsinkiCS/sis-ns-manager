@@ -1,5 +1,5 @@
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -11,7 +11,7 @@ class TrackedNamespaceInfo:
     id: int
     name: str
     database_requested: bool
-    course_end_date: datetime
+    course_end_date: date
 
 def get_tracked_namespaces(
         session: Session,
