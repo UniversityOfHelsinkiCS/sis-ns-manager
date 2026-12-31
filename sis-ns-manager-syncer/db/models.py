@@ -1,6 +1,6 @@
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
-from sqlalchemy import DateTime, Integer, String, Boolean, ForeignKey
-from datetime import datetime
+from sqlalchemy import Date, DateTime, Integer, String, Boolean, ForeignKey
+from datetime import datetime, date
 
 class Base(DeclarativeBase):
     pass
@@ -11,8 +11,8 @@ class SelfServiceCourse(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     course_unit_realisation_code: Mapped[str] = mapped_column(String, nullable=False)
     source_course_name: Mapped[str] = mapped_column(String, nullable=False)
-    start_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
-    end_date: Mapped[datetime] = mapped_column(DateTime, nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
     self_service_enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     allowing_teacher_username: Mapped[str | None] = mapped_column(String, nullable=True)
     demo_only: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
