@@ -19,3 +19,9 @@ npm run build
 ```
 
 Output is written to `sis-ns-manager-frontend/dist/`.
+
+## Labels
+
+### `sis-ns-manager/sync-ignore`
+
+Set this label to `"true"` on a namespace to exclude it from being checked by the syncer.
